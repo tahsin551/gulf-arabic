@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A1 First words | Spoken Saudi Arabic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="pg-level" data-page="a1">
+<div class="wrap">
+  <header><a href="index.html">&larr; Back to all levels</a><span class="ar" lang="ar" style="color:var(--green);font-size:1.3rem">لهجتنا</span></header>
+
+  <div class="lvl"><b>A1</b><h1>First words</h1></div>
+  <p class="lead">Learn to greet people, say who you are, count to ten and order a drink. Say every phrase out loud. Capital letters show the strong part of the word.</p>
+  <div class="bar">
+    <button type="button" id="prac" aria-pressed="false">Start practice mode</button>
+    <span id="hint">Tap any Arabic phrase to hear it. Practice mode hides the sounds and meanings; tap a line to hear it and check yourself.</span><span id="vmsg" role="status" style="color:var(--saffron);font-weight:700"></span>
+  </div>
+  <nav class="toc" aria-label="Sections"><a href="#greet">Greetings</a><a href="#me">About you</a><a href="#polite">Polite words</a><a href="#nums">Numbers</a><a href="#cafe">At the café</a><a href="#quiz">Quiz</a></nav>
+
+  <section id="greet"><h2>1. Greetings</h2><p class="note">Use “shlonak” for a man and “shlonich” for a woman.</p><div class="list" data-set="greet"></div></section>
+  <section id="me"><h2>2. About you</h2><p class="note">Put your own name or country in the blank.</p><div class="list" data-set="me"></div></section>
+  <section id="polite"><h2>3. Polite words</h2><p class="note">These small words make you sound kind and friendly.</p><div class="list" data-set="polite"></div></section>
+  <section id="nums"><h2>4. Numbers 1 to 10</h2><p class="note">Saudi Arabia uses these Arabic numbers on many signs and bills.</p><div class="nums" id="numgrid"></div></section>
+  <section id="cafe"><h2>5. At the café</h2><p class="note">A short talk with a waiter. Read it, then say both parts.</p>
+    <div class="talk">
+      <div class="msg"><span class="ar" lang="ar">هلا والله! تفضل.</span><span class="tr">HA-la wal-LAH! tfad-DAL.</span><span class="en">Welcome! Please, go ahead.</span></div>
+      <div class="msg b"><span class="ar" lang="ar">أبغى قهوة عربية، لو سمحت.</span><span class="tr">ab-GHA GAH-wa a-ra-BIY-ya, law sa-MAHT.</span><span class="en">I want Arabic coffee, please.</span></div>
+      <div class="msg"><span class="ar" lang="ar">أبشر! تبغى سكر؟</span><span class="tr">ab-SHIR! tab-GHA SUK-kar?</span><span class="en">With pleasure! Do you want sugar?</span></div>
+      <div class="msg b"><span class="ar" lang="ar">لا، بدون سكر. شكراً.</span><span class="tr">LA, bi-DOON SUK-kar. SHUK-ran.</span><span class="en">No, without sugar. Thank you.</span></div>
+    </div>
+  </section>
+
+  <section id="quiz"><h2>6. Quiz: 20 questions</h2><p class="note">Pick the best answer. Tap 🔊 to hear the Arabic. You will hear the answer after each question.</p><div class="quiz" id="qbox"></div></section>
+
+  <section class="review" style="margin-top:2rem"><h2>Review for tomorrow</h2>
+    <ol><li>Say hello and ask “How are you?” to a man and to a woman.</li><li>Tell someone your name and where you are from.</li><li>Count from 1 to 10 without looking.</li><li>Order Arabic coffee with no sugar.</li></ol>
+  </section>
+  <p style="margin-top:2rem"><a class="qgo" style="display:inline-block;text-decoration:none" href="a2.html">Next: A2 Daily life</a></p>
+</div>
+<script src="script.js"></script>
+</body>
+</html>
