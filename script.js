@@ -49,9 +49,12 @@ function pick(){var vs=speechSynthesis.getVoices();V=vs.find(function(v){return 
 if(S){pick();speechSynthesis.onvoiceschanged=pick}
 var vm=document.getElementById('vmsg');
 function note(s){if(vm)vm.textContent=s}
+var MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+var LN={"ا":"ألف","ب":"باء","ت":"تاء","ث":"ثاء","ج":"جيم","ح":"حاء","خ":"خاء","د":"دال","ذ":"ذال","ر":"راء","ز":"زاي","س":"سين","ش":"شين","ص":"صاد","ض":"ضاد","ط":"طاء","ظ":"ظاء","ع":"عين","غ":"غين","ف":"فاء","ق":"قاف","ك":"كاف","ل":"لام","م":"ميم","ن":"نون","ه":"هاء","و":"واو","ي":"ياء"};
 function say(t){
+  t=strip(t);if(LN[t.trim()])t=LN[t.trim()];
   if(!S){note('Your browser cannot play sound.');return}
-  t=t.replace(/الحمد\s?لله/g,'\u0627\u0644\u0652\u062D\u064E\u0645\u0652\u062F\u064F \u0644\u0650\u0644\u0651\u064E\u0647').replace(/[\u0660-\u0669]/g,'').replace(/\.\.\./g,'').replace(/\s*\/\s*/g,'. ').trim();
+  t=t.replace(/الحمد\s?لله/g,MOBILE?'الحمد لله':'الْحَمْدُ لِلَّه').replace(/[\u0660-\u0669]/g,'').replace(/\.\.\./g,'').replace(/\s*\/\s*/g,'. ').trim();
   if(!t)return;
   speechSynthesis.cancel();
   var u=new SpeechSynthesisUtterance(t);u.lang=V?V.lang:'ar-SA';if(V)u.voice=V;u.rate=.8;
@@ -59,6 +62,77 @@ function say(t){
   note(!V&&speechSynthesis.getVoices().length?'No Arabic voice found. Add one in your device\u2019s text-to-speech settings.':'');
 }
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+
+/* ---- Arabic style: normal Arabic, or Quran style with harakat (zabar, zer, pesh) ---- */
+var WV={"آسف": "آسِف", "آسفة": "آسِفَة", "أبريل": "أَبْرِيل", "أبشر": "أَبْشِر", "أبغاك": "أَبْغَاك", "أبغى": "أَبْغَى", "أبوي": "أَبُوي", "أبيض": "أَبْيَض", "أتفق": "أَتَّفِق", "أتكلم": "أَتْكَلَّم", "أثقل": "أَثَقِّل", "أجي": "أَجِي", "أحب": "أَحِب", "أحتاج": "أَحْتَاج", "أحجز": "أَحْجِز", "أحصل": "أَحَصِّل", "أحمد": "أَحْمَد", "أحمر": "أَحْمَر", "أخ": "أَخ", "أختلف": "أَخْتَلِف", "أختي": "أُخْتِي", "أخضر": "أَخْضَر", "أخوي": "أَخُوي", "أدرس": "أَدْرُس", "أدري": "أَدْرِي", "أدفع": "أَدْفَع", "أربعة": "أَرْبَعَة", "أربعطعش": "أَرْبَعْطَعْش", "أربعين": "أَرْبَعِين", "أرخص": "أَرْخَص", "أرسل": "أَرْسِل", "أروح": "أَرُوح", "أزرق": "أَزْرَق", "أسابيع": "أَسَابِيع", "أسبوع": "أُسْبُوع", "أسبوعين": "أُسْبُوعَين", "أسود": "أَسْوَد", "أشتغل": "أَشْتَغِل", "أشعر": "أَشْعُر", "أشوف": "أَشُوف", "أصفر": "أَصْفَر", "أعرف": "أَعْرِف", "أغسطس": "أَغُسْطُس", "أفهم": "أَفْهَم", "أقدر": "أَقْدَر", "أقرب": "أَقْرَب", "أكتوبر": "أُكْتُوبَر", "أكل": "أَكِل", "أكلنا": "أَكَلْنَا", "أكيد": "أَكِيد", "ألف": "أَلِف", "أمزح": "أَمْزَح", "أمس": "أَمْس", "أمه": "أُمَّه", "أمي": "أُمِّي", "أنا": "أَنَا", "أنت": "أَنْت", "أهلا": "أَهْلًا", "أهم": "أَهَمّ", "أو": "أَو", "أوضح": "أَوَضِّح", "أي": "أَي", "أيام": "أَيَّام", "إجازة": "إِجَازَة", "إحدعش": "إِحْدَعْش", "إذا": "إِذَا", "إفطار": "إِفْطَار", "إلى": "إِلَى", "إن": "إِن", "إنك": "إِنَّك", "إيجار": "إِيجَار", "إيش": "إِيش", "اثنعش": "اثْنَعْش", "اثنين": "اثْنِين", "اجتماع": "اجْتِمَاع", "اجلس": "اجْلِس", "اسمك": "اسْمَك", "اسمي": "اسْمِي", "الأحد": "الأَحَد", "الأحسن": "الأَحْسَن", "الأخبار": "الأَخْبَار", "الأربعاء": "الأَرْبِعَاء", "الأهم": "الأَهَمّ", "الاثنين": "الاثْنِين", "البلاد": "الْبِلَاد", "البنزين": "الْبِنْزِين", "الثلاثاء": "الثُّلَاثَاء", "الجار": "الْجَار", "الجامعة": "الْجَامْعَة", "الجمعة": "الْجُمْعَة", "الجو": "الْجَوّ", "الجوال": "الْجَوَّال", "الحبر": "الْحِبْر", "الحجة": "الْحِجَّة", "الحرم": "الْحَرَم", "الحساب": "الْحِسَاب", "الحمام": "الْحَمَّام", "الحمد": "الْحَمْدُ", "الحين": "الْحِين", "الخدمات": "الْخِدْمَات", "الخط": "الْخَطّ", "الخميس": "الْخَمِيس", "الخير": "الْخَيْر", "الدار": "الدَّار", "الدوام": "الدَّوَام", "الساعة": "السَّاعَة", "السبت": "السَّبْت", "السلام": "السَّلَام", "السلامة": "السَّلَامَة", "السوق": "السُّوق", "الشركة": "الشَّرْكَة", "الشعر": "الشِّعْر", "الشغل": "الشُّغْل", "الشهر": "الشَّهْر", "الشي": "الشَّي", "الشيطان": "الشَّيْطَان", "الصاحب": "الصَّاحِب", "الصبح": "الصُّبْح", "الصقر": "الصَّقْر", "الضيافة": "الضِّيَافَة", "العافية": "الْعَافِيَة", "العايلة": "الْعَايْلَة", "العجلة": "الْعَجَلَة", "الغرفة": "الْغُرْفَة", "الفندق": "الْفُنْدُق", "القرد": "الْقِرْد", "القهوة": "الْقَهْوَة", "الكتاب": "الْكِتَاب", "الكمبيوتر": "الْكُمْبْيُوتَر", "الله": "اللَّه", "اللي": "اللِّي", "الليلة": "اللَّيْلَة", "المسافة": "الْمَسَافَة", "المشكلة": "الْمُشْكِلَة", "المعلومات": "الْمَعْلُومَات", "الموضوع": "الْمَوْضُوع", "النبطي": "النَّبَطِي", "النقطة": "النُّقْطَة", "النور": "النُّور", "الوقت": "الْوَقْت", "اليسار": "الْيَسَار", "اليمين": "الْيَمِين", "اليوم": "الْيَوْم", "امتحان": "امْتِحَان", "إيميل": "إِيمِيل", "بأس": "بَأْس", "بإذن": "بِإِذْن", "باء": "بَاء", "باحترام": "بِاحْتِرَام", "بالبطاقة": "بِالْبِطَاقَة", "بالصف": "بِالصَّفّ", "بالعافية": "بِالْعَافِيَة", "بالعكس": "بِالْعَكْس", "بتسافر": "بَتْسَافِر", "بتسوي": "بَتْسَوِّي", "بخمسين": "بِخَمْسِين", "بخير": "بِخَيْر", "بدري": "بَدْرِي", "بدون": "بِدُون", "برا": "بَرَّا", "برتقالي": "بُرْتُقَالِي", "بس": "بَس", "بسريرين": "بِسَرِيرَين", "بسعدك": "بِسَعْدَك", "بسم": "بِسْم", "بشوف": "بَشُوف", "بعدين": "بَعْدَين", "بعض": "بَعْض", "بعطيك": "بَعْطِيك", "بعطيكم": "بَعْطِيكُم", "بعطيه": "بَعْطِيه", "بعطيها": "بَعْطِيهَا", "بعطيهم": "بَعْطِيهُم", "بعيد": "بَعِيد", "بك": "بِك", "بكرة": "بُكْرَة", "بكلمك": "بَكَلِّمَك", "بكم": "بِكَم", "بنغلاديش": "بَنْغْلَادِيش", "بني": "بُنِّي", "بيت": "بَيْت", "بيتنا": "بَيْتِنَا", "بيتي": "بَيْتِي", "تأخرت": "تَأَخَّرْت", "تأشيرة": "تَأْشِيرَة", "تأمر": "تَأْمُر", "تاء": "تَاء", "تبغى": "تَبْغَى", "تبغين": "تَبْغِين", "تتكلم": "تِتْكَلَّم", "تجي": "تِجِي", "تدري": "تِدْرِي", "تروح": "تِرُوح", "تزعل": "تِزْعَل", "تسأل": "تِسْأَل", "تسعة": "تِسْعَة", "تسعطعش": "تِسْعَطْعَش", "تسعين": "تِسْعِين", "تسلم": "تِسْلَم", "تسوي": "تْسَوِّي", "تسوين": "تْسَوِّين", "تشتغل": "تَشْتَغِل", "تشرفنا": "تَشَرَّفْنَا", "تشيل": "تِشِيل", "تعال": "تَعَال", "تعبان": "تَعْبَان", "تعطون": "تِعْطُون", "تعطي": "تِعْطِي", "تعطيني": "تِعْطِينِي", "تعيد": "تِعِيد", "تفضل": "تْفَضَّل", "تقبل": "تَقَبَّل", "تقدر": "تِقْدَر", "تقصد": "تِقْصِد", "تقلق": "تِقْلَق", "تقلقي": "تِقْلَقِي", "تكلم": "تَكَلَّم", "تمام": "تَمَام", "تمزح": "تَمْزَح", "تنام": "تِنَام", "توقعت": "تَوَقَّعْت", "ثاء": "ثَاء", "ثلاثة": "ثَلَاثَة", "ثلاثطعش": "ثَلَاثْطَعْش", "ثلاثين": "ثَلَاثِين", "ثمانية": "ثَمَانِيَة", "ثمانين": "ثَمَانِين", "ثمنطعش": "ثَمَنْطَعْش", "جاي": "جَاي", "جد": "جَدّ", "جديد": "جَدِيد", "جرب": "جَرِّب", "جوالي": "جَوَّالِي", "جوعان": "جُوعَان", "جيب": "جِيب", "جيم": "جِيم", "حاء": "حَاء", "حار": "حَار", "حالك": "حَالَك", "حد": "حَدّ", "حسن": "حُسْن", "حصل": "حَصَل", "حصلت": "حَصَلْت", "حصلنا": "حَصَلْنَا", "حياك": "حَيَّاك", "خاء": "خَاء", "خبز": "خُبْز", "خدمة": "خِدْمَة", "خذ": "خُذ", "خربان": "خَرْبَان", "خلاص": "خَلَاص", "خلص": "خَلَّص", "خلصت": "خَلَّصْت", "خلنا": "خَلِّنَا", "خلني": "خَلِّنِي", "خلها": "خَلَّهَا", "خمسة": "خَمْسَة", "خمسطعش": "خَمْسْطَعْش", "خمسين": "خَمْسِين", "خيرك": "خَيْرَك", "دال": "دَال", "دحين": "دَحِّين", "ديسمبر": "دِيسَمْبَر", "ذال": "ذَال", "ذلك": "ذَلِك", "ذو": "ذُو", "راء": "رَاء", "راسي": "رَاسِي", "رايح": "رَايِح", "رايك": "رَايَك", "رجال": "رِجَّال", "رحت": "رِحْت", "رخصة": "رُخْصَة", "رخيص": "رَخِيص", "رسالة": "رِسَالَة", "رقمك": "رَقْمَك", "رقمي": "رَقْمِي", "رمادي": "رَمَادِي", "رمضان": "رَمَضَان", "ريال": "رِيَال", "زاي": "زَاي", "زين": "زَين", "ساحب": "سَاحِب", "سبتمبر": "سِبْتَمْبَر", "سبعة": "سَبْعَة", "سبعطعش": "سَبَعْطَعْش", "سبعين": "سَبْعِين", "ستة": "سِتَّة", "ستطعش": "سِتْطَعْش", "ستين": "سِتِّين", "سحور": "سُحُور", "سكر": "سُكَّر", "سلام": "سَلَام", "سمحت": "سَمَحْت", "سنة": "سَنَة", "سيارة": "سَيَّارَة", "سيارتي": "سَيَّارَتِي", "سين": "سِين", "شاء": "شَاء", "شاعر": "شَاعِر", "شاي": "شَاي", "شبعان": "شَبْعَان", "شبعت": "شِبَعْت", "شخص": "شَخْص", "شركة": "شَرْكَة", "شعر": "شِعْر", "شغله": "شُغْلَه", "شفت": "شُفْت", "شفيك": "شَفِيك", "شكرا": "شُكْرًا", "شلون": "شْلَون", "شلونج": "شْلُونِج", "شلونك": "شْلُونَك", "شنو": "شِنُو", "شوال": "شَوَّال", "شوي": "شْوَي", "شي": "شَي", "شين": "شِين", "صاد": "صَاد", "صباح": "صَبَاح", "صحيح": "صَحِيح", "صدق": "صِدْق", "صدقت": "صَدَّقْت", "صديقي": "صَدِيقِي", "ضاد": "ضَاد", "ضعيف": "ضَعِيف", "طاء": "طَاء", "طال": "طَال", "طبعا": "طَبْعًا", "طرش": "طَرِّش", "طرشت": "طَرَشْت", "طفشت": "طَفَّشْت", "طول": "طُول", "طيب": "طَيِّب", "ظاء": "ظَاء", "عائلة": "عَائِلَة", "عام": "عَام", "عجبني": "عَجَبْنِي", "عجل": "عَجِّل", "عربي": "عَرَبِي", "عربية": "عَرَبِيَّة", "عساكم": "عَسَاكُم", "عشان": "عَشَان", "عشرة": "عَشْرَة", "عشرين": "عِشْرِين", "عطاني": "عَطَانِي", "عطشان": "عَطْشَان", "عطني": "عَطْنِي", "عطه": "عَطِه", "عطها": "عَطْهَا", "عطيت": "عَطَيْت", "عفوا": "عَفْوًا", "علومك": "عْلُومَك", "على": "عَلَى", "عليك": "عَلَيْك", "عليكم": "عَلَيْكُم", "عليه": "عَلَيْه", "عمرك": "عُمْرَك", "عمري": "عُمْرِي", "عندك": "عِنْدَك", "عندكم": "عِنْدَكُم", "عندنا": "عِنْدَنَا", "عندي": "عِنْدِي", "عواده": "عُوَادِه", "عيد": "عِيد", "عين": "عَين", "غالي": "غَالِي", "غالية": "غَالْيَة", "غرفة": "غُرْفَة", "غزال": "غَزَال", "غين": "غَين", "فاء": "فَاء", "فاضي": "فَاضِي", "فبراير": "فِبْرَايِر", "فضلك": "فَضْلَك", "فكر": "فَكِّر", "فكرة": "فِكْرَة", "فلوس": "فُلُوس", "فندق": "فُنْدُق", "فندقكم": "فُنْدُقْكُم", "فهمت": "فَهَمْت", "في": "فِي", "فيك": "فِيك", "فيها": "فِيهَا", "قاف": "قَاف", "قبل": "قَبْل", "قديم": "قَدِيم", "قريب": "قَرِيب", "قصرت": "قَصَّرْت", "قصيدة": "قَصِيدَة", "قلت": "قِلْت", "قلمي": "قَلَمِي", "قهوة": "قَهْوَة", "قيادة": "قِيَادَة", "كاف": "كَاف", "كان": "كَان", "كتابج": "كِتَابِج", "كتابك": "كِتَابَك", "كتابنا": "كِتَابْنَا", "كتابه": "كِتَابُه", "كتابها": "كِتَابَهَا", "كتابهم": "كِتَابْهُم", "كتابي": "كِتَابِي", "كثر": "كَثَّر", "كذا": "كِذَا", "كريم": "كَرِيم", "كل": "كُلّ", "كم": "كَم", "كمان": "كَمَان", "كنت": "كُنْت", "كيف": "كَيْف", "كيفك": "كِيفَك", "لأن": "لِأَنّ", "لا": "لَا", "لازم": "لَازِم", "لام": "لَام", "لحظة": "لَحْظَة", "لحقت": "لَحَقْت", "لذيذ": "لَذِيذ", "لسا": "لِسَّا", "لك": "لَك", "لكل": "لِكُلّ", "لكم": "لَكُم", "للحرم": "لِلْحَرَم", "لله": "لِلَّه", "لليوم": "لِلْيَوْم", "لهجتنا": "لَهْجَتْنَا", "لو": "لَو", "لي": "لِي", "ليش": "لِيش", "ليه": "لِيه", "ما": "مَا", "مارس": "مَارِس", "مالي": "مَالِي", "ماي": "مَاي", "مايو": "مَايُو", "مب": "مُب", "مبارك": "مُبَارَك", "مبسوط": "مَبْسُوط", "متى": "مَتَى", "محرم": "مُحَرَّم", "مدرس": "مُدَرِّس", "مرحبا": "مَرْحَبَا", "مساء": "مَسَاء", "مساعدة": "مُسَاعَدَة", "مستعجل": "مُسْتَعْجِل", "مشكلة": "مُشْكِلَة", "مشكور": "مَشْكُور", "مشي": "مَشِي", "مطعم": "مَطْعَم", "مع": "مَع", "معقول": "مَعْقُول", "معك": "مَعَك", "معنى": "مَعْنَى", "معي": "مَعِي", "مكانك": "مَكَانَك", "مكتبي": "مَكْتَبِي", "ممكن": "مُمْكِن", "من": "مِن", "منا": "مِنَّا", "مهمين": "مُهِمِّين", "مو": "مُو", "موعد": "مَوْعِد", "مية": "مِيَّة", "ميم": "مِيم", "مين": "مِين", "ناكل": "نَاكِل", "نبدأ": "نِبْدَأ", "نبغى": "نَبْغَى", "نتعشى": "نِتْعَشَّى", "نتغدى": "نِتْغَدَّى", "نتقابل": "نِتْقَابَل", "نروح": "نِرُوح", "نشكر": "نَشْكُر", "نشوف": "نِشُوف", "نظري": "نَظَرِي", "نفس": "نَفْس", "نمشي": "نِمْشِي", "نوفمبر": "نُوفَمْبَر", "نون": "نُون", "هاء": "هَاء", "هاه": "هَاه", "هذا": "هَذَا", "هذه": "هَذِه", "هذي": "هَذِي", "هلا": "هَلَا", "هم": "هُم", "هنا": "هِنَا", "هناك": "هِنَاك", "هو": "هُو", "هويتك": "هُوِيَّتَك", "هي": "هِي", "وأخت": "وَأُخْت", "وأربعين": "وَأَرْبَعِين", "وأنت": "وَأَنْت", "وأنتم": "وَأَنْتُم", "واحد": "وَاحِد", "واقعيين": "وَاقْعِيِّين", "والحمد": "وَالْحَمْدُ", "والله": "وَاللَّه", "واو": "وَاو", "وايد": "وَايِد", "وتسعين": "وَتِسْعِين", "وثلاثين": "وَثَلَاثِين", "وثمانين": "وَثَمَانِين", "وجد": "وَجَد", "وجهة": "وَجْهَة", "وخلص": "وَخَلِّص", "وخمسين": "وَخَمْسِين", "ودي": "وَدِّي", "وردي": "وَرْدِي", "وسبعين": "وَسَبْعِين", "وستين": "وَسِتِّين", "وسهلا": "وَسَهْلًا", "وش": "وِش", "وظيفة": "وَظِيفَة", "وعشرين": "وَعِشْرِين", "وعليكم": "وَعَلَيْكُم", "وقف": "وَقِّف", "ولدي": "وَلَدِي", "ومنكم": "وَمِنْكُم", "وين": "وِين", "يا": "يَا", "ياء": "يَاء", "يالله": "يَاللَّه", "يبارك": "يِبَارِك", "يبدا": "يِبْدَا", "يبون": "يَبُون", "يبي": "يَبِّي", "يحييك": "يِحَيِّيك", "يخالف": "يِخَالِف", "يشتغل": "يَشْتَغِل", "يشويه": "يِشْوِيه", "يعافيك": "يِعَافِيك", "يعرف": "يِعْرِف", "يعطون": "يِعْطُون", "يعطي": "يِعْطِي", "يعطيك": "يِعْطِيك", "يعني": "يَعْنِي", "يلا": "يَلَّا", "يمكن": "يِمْكِن", "يناسبك": "يِنَاسِبَك", "يناير": "يَنَايِر", "يهديك": "يِهْدِيك", "يوليو": "يُولْيُو", "يوم": "يَوْم", "يومين": "يَوْمَين", "يونيو": "يُونْيُو", "شهادة": "شَهَادَة", "إتمام": "إِتْمَام", "ايميل": "إِيمِيل", "يبدأ": "يِبْدَا"};
+var HK=/[\u064B-\u065F\u0670]/g;
+function strip(s){return s.replace(HK,'')}
+function vocalize(s){return strip(s).replace(/[\u0621-\u064A]+/g,function(w){return WV[w]||w})}
+var FMT='plain',fmtBox=null,fmtNote=null;
+try{FMT=localStorage.getItem('sa-fmt')==='harakat'?'harakat':'plain'}catch(e){}
+function fv(s){return FMT==='harakat'?vocalize(s):s}
+function applyFmt(root){
+  (root||document).querySelectorAll('.ar').forEach(function(el){
+    if(el.dataset.p===undefined)el.dataset.p=el.textContent;
+    var v=fv(el.dataset.p);
+    if(el.textContent!==v)el.textContent=v;
+  });
+}
+function syncFmt(){
+  if(!fmtBox)return;
+  fmtBox.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.f===FMT)});
+  fmtNote.hidden=FMT!=='harakat';
+}
+function setFmt(f){
+  FMT=f;try{localStorage.setItem('sa-fmt',f)}catch(e){}
+  applyFmt(document);syncFmt();
+}
+function mountFmt(){
+  var hd=document.querySelector('header');if(!hd)return;
+  fmtBox=document.createElement('div');fmtBox.className='fmt';
+  fmtBox.setAttribute('role','group');fmtBox.setAttribute('aria-label','Arabic writing style');
+  fmtBox.innerHTML='<span>Arabic style:</span><button type="button" data-f="plain">Normal</button><button type="button" data-f="harakat" title="Show the small vowel marks: zabar, zer, pesh">Quran style (harakat)</button>';
+  hd.appendChild(fmtBox);
+  fmtNote=document.createElement('p');fmtNote.className='fmt-note';fmtNote.hidden=true;
+  fmtNote.innerHTML='Marks: <span class="mk">بَ</span> zabar (fatha) “a” &nbsp;·&nbsp; <span class="mk">بِ</span> zer (kasra) “i” &nbsp;·&nbsp; <span class="mk">بُ</span> pesh (damma) “u” &nbsp;·&nbsp; <span class="mk">بْ</span> sukun, no vowel &nbsp;·&nbsp; <span class="mk">بّ</span> shadda, double letter';
+  hd.insertAdjacentElement('afterend',fmtNote);
+  fmtBox.addEventListener('click',function(e){var b=e.target.closest('button');if(b)setFmt(b.dataset.f)});
+  syncFmt();
+}
+
+/* ---- Animations ---- */
+function pulse(t){t.classList.remove('speaking');void t.offsetWidth;t.classList.add('speaking')}
+function confetti(){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  var c=document.createElement('div');c.className='confetti';c.setAttribute('aria-hidden','true');
+  var cols=['#0f6b5c','#f0b83c','#e5484d','#3b82f6','#4fc4ae'];
+  for(var i=0;i<70;i++){
+    var s=document.createElement('i');
+    s.style.left=Math.random()*100+'%';s.style.background=cols[i%cols.length];
+    s.style.animationDelay=Math.random()*.8+'s';s.style.animationDuration=(2+Math.random()*1.4)+'s';
+    c.appendChild(s);
+  }
+  document.body.appendChild(c);setTimeout(function(){c.remove()},4300);
+}
+function setupReveal(){
+  if(!('IntersectionObserver' in window))return;
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}});
+  },{threshold:.08,rootMargin:'0px 0px -30px 0px'});
+  document.querySelectorAll('.step,.cols>div,.dialect,.review,section>h2,section>.note,.row,.num,.talk .msg,.quiz').forEach(function(el){
+    var i=Array.prototype.indexOf.call(el.parentNode.children,el);
+    el.style.setProperty('--d',Math.min(i%10*45,360)+'ms');
+    el.classList.add('reveal');io.observe(el);
+  });
+}
+function initUI(){
+  mountFmt();applyFmt(document);
+  var qb2=document.getElementById('qbox');
+  if(qb2&&window.MutationObserver)new MutationObserver(function(){applyFmt(qb2)}).observe(qb2,{childList:true});
+  setupReveal();
+}
+
 
 /* ---- Home page: show or hide English in the sample chat ---- */
 var chat=document.getElementById('chat'),tog=document.getElementById('tog');
@@ -70,7 +144,7 @@ if(chat&&tog){
   });
 }
 
-if(page==='index')return;
+if(page==='index'){initUI();return}
 
 /* ---- Level pages: build A1 lists and numbers ---- */
 if(typeof D!=='undefined'){
@@ -89,7 +163,7 @@ document.querySelectorAll('.msg').forEach(function(m){m.tabIndex=0;m.setAttribut
 /* ---- Tap a row, number or chat line: play sound (rows also show the answer) ---- */
 function flip(e){
   var t=e.target.closest('.row,.num,.msg');if(!t)return;
-  var a=t.querySelector('.ar');if(a)say(a.textContent);
+  var a=t.querySelector('.ar');if(a)say(a.textContent);pulse(t);
   if(t.classList.contains('row'))t.classList.toggle('open');
 }
 document.addEventListener('click',flip);
@@ -111,11 +185,44 @@ var Q=QUIZ[page],qb=document.getElementById('qbox');
 if(qb&&Q){
   var qi=0,sc=0,ans=false;
   var shuf=function(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a};
+
+  /* ---- Grades, result screen and certificate ---- */
+  var GR=[[90,'A+','Excellent'],[80,'A','Very good'],[70,'B','Good'],[60,'C','Pass'],[50,'D','Needs more practice'],[0,'F','Not passed']];
+  var grade=function(p){for(var i=0;i<GR.length;i++)if(p>=GR[i][0])return GR[i]};
+  var lvlCode=(document.querySelector('.lvl b')||{}).textContent||page.toUpperCase();
+  var lvlName=(document.querySelector('.lvl h1')||{}).textContent||'';
+  var savedName='';try{savedName=localStorage.getItem('sa-name')||''}catch(e){}
+  var endScreen=function(){
+    var p=Math.round(sc/Q.length*100),g=grade(p),pass=p>=60;
+    try{var k='sa-best-'+page;if(p>(+localStorage.getItem(k)||0))localStorage.setItem(k,p)}catch(e){}
+    var msg=pass?(p>=90?'Excellent work! You are ready for the next level.':'Well done! You passed this level.'):'Keep practising. Go through the lessons again, then try the quiz. You need 60% to get a certificate.';
+    var scale=GR.slice(0,5).map(function(r){return r[0]+'%+ = '+r[1]}).join(' · ');
+    qb.innerHTML='<div class="qend"><b>'+sc+' / '+Q.length+'</b><p class="pct">'+p+'%</p><p class="gr"><span class="gbadge '+(pass?'g-ok':'g-no')+'">Grade '+g[1]+'</span> '+g[2]+'</p><p>'+msg+'</p><p class="scale">'+scale+' · below 50% = F</p>'+(pass?'<label class="cname">Your name for the certificate<input id="cname" type="text" maxlength="40" autocomplete="name" placeholder="Type your full name" value="'+esc(savedName).replace(/"/g,'&quot;')+'"></label><button type="button" class="qgo" id="qcert">Get my certificate</button> ':'')+'<button type="button" class="qgo alt" id="qrestart">Try again</button></div>';
+    if(pass)confetti();
+  };
+  var closeCert=function(){var ov=document.getElementById('cert');if(ov)ov.remove();document.body.classList.remove('cert-open')};
+  var openCert=function(){
+    var inp=document.getElementById('cname'),name=(inp.value||'').trim();
+    if(!name){inp.classList.add('need');inp.focus();return}
+    try{localStorage.setItem('sa-name',name)}catch(e){}
+    var p=Math.round(sc/Q.length*100),g=grade(p),d=new Date();
+    var ds=d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+    var no='SA-'+lvlCode+'-'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'-'+Math.floor(1000+Math.random()*9000);
+    var ov=document.getElementById('cert');
+    if(!ov){ov=document.createElement('div');ov.id='cert';document.body.appendChild(ov)}
+    ov.innerHTML='<div class="cert-card" role="dialog" aria-modal="true" aria-label="Certificate of completion"><div class="certificate"><div class="orn" aria-hidden="true">✦ ✦ ✦</div><p class="csmall">Spoken Saudi Arabic</p><h2 class="ct">Certificate of Completion</h2><p class="ca ar" lang="ar">شهادة إتمام</p><p class="csmall">This certifies that</p><p class="cn">'+esc(name)+'</p><p class="csmall">has successfully completed the level</p><p class="cl">'+esc(lvlCode)+' · '+esc(lvlName)+'</p><div class="cm"><div><b>'+sc+' / '+Q.length+'</b><span>Marks</span></div><div><b>'+p+'%</b><span>Score</span></div><div><b>'+g[1]+'</b><span>Grade · '+g[2]+'</span></div></div><div class="cfoot"><div><b>'+ds+'</b><span>Date</span></div><div class="seal" aria-hidden="true">'+esc(lvlCode)+'</div><div><b>'+no+'</b><span>Certificate no.</span></div></div></div><div class="cert-actions"><button type="button" class="qgo" id="cprint">Print or save as PDF</button><button type="button" class="qgo alt" id="cclose">Close</button></div></div>';
+    document.body.classList.add('cert-open');applyFmt(ov);confetti();
+    document.getElementById('cclose').focus();
+  };
+  document.addEventListener('click',function(e){
+    var id=e.target.id;
+    if(id==='cprint')window.print();
+    else if(id==='cclose'||id==='cert')closeCert();
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCert()});
+  qb.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='cname')openCert()});
   var rq=function(){
-    if(qi>=Q.length){
-      var m=sc>=Q.length*.9?'Excellent! You are ready for the next level.':sc>=Q.length*.7?'Good work. Review the phrases you missed, then try again.':'Keep practising. Go through the lessons again, then try the quiz.';
-      qb.innerHTML='<div class="qend"><b>'+sc+' / '+Q.length+'</b><p>'+m+'</p><button type="button" class="qgo" id="qrestart">Try again</button></div>';return;
-    }
+    if(qi>=Q.length){endScreen();return}
     var q=Q[qi],o=shuf([q[2]].concat(q[3]));ans=false;
     qb.innerHTML='<div class="qprog">Question '+(qi+1)+' of '+Q.length+'</div><div class="qbar"><i style="width:'+(qi/Q.length*100)+'%"></i></div><p class="qq">'+q[0]+'</p>'+(q[1]?'<div class="qar"><span class="ar" lang="ar">'+q[1]+'</span><button type="button" class="qhear" id="qhear">\uD83D\uDD0A Hear it</button></div>':'')+'<div class="opts">'+o.map(function(x){var a=AR.test(x);return '<button type="button" class="opt'+(a?' ar':'')+'"'+(a?' lang="ar"':'')+'>'+x+'</button>'}).join('')+'</div><div class="qfb" role="status"></div><button type="button" class="qgo" id="qnext" hidden>'+(qi===Q.length-1?'See my score':'Next question')+'</button>';
   };
@@ -124,15 +231,17 @@ if(qb&&Q){
     if(t.id==='qhear'){say(Q[qi][1]);return}
     if(t.id==='qnext'){qi++;rq();return}
     if(t.id==='qrestart'){qi=0;sc=0;rq();return}
+    if(t.id==='qcert'){openCert();return}
     if(t.classList.contains('opt')&&!ans){
-      ans=true;var q=Q[qi],ok=t.textContent===q[2];if(ok)sc++;
-      qb.querySelectorAll('.opt').forEach(function(x){x.disabled=true;if(x.textContent===q[2])x.classList.add('good')});
+      ans=true;var q=Q[qi],ok=strip(t.textContent)===strip(q[2]);if(ok)sc++;
+      qb.querySelectorAll('.opt').forEach(function(x){x.disabled=true;if(strip(x.textContent)===strip(q[2]))x.classList.add('good')});
       if(!ok)t.classList.add('bad');
-      qb.querySelector('.qfb').textContent=ok?'Correct!':'Not quite. The answer is: '+q[2];
+      qb.querySelector('.qfb').textContent=ok?'Correct!':'Not quite. The answer is: '+fv(q[2]);
       var n=document.getElementById('qnext');n.hidden=false;n.focus();
       say(AR.test(q[2])?q[2]:q[1]);
     }
   });
   rq();
 }
+initUI();
 })();
