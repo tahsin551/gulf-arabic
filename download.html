@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Downloads · Spoken Saudi Arabic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;700&family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.gate,.dl{max-width:30rem;margin:2rem auto;text-align:center}
+.gate{background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);border-radius:1.2rem;padding:1.6rem}
+.gate h2{margin:0 0 .4rem}
+.gate .pw{display:flex;gap:.4rem;margin:1rem 0 .3rem}
+.gate input{flex:1;min-width:0;font:inherit;padding:.65rem .9rem;border:2px solid var(--line);border-radius:.6rem;background:var(--glass-strong);color:var(--ink)}
+.gate input:focus{outline:3px solid var(--saffron);outline-offset:2px}
+.gate input.need{border-color:#c0392b;animation:shake .4s}
+.gate .pw button{font:inherit;font-weight:700;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:.6rem;padding:0 .8rem;cursor:pointer}
+.dl{max-width:44rem}
+.love{font-size:clamp(1.6rem,4vw,2.3rem);font-weight:700;color:var(--green);margin:.5rem 0 .2rem}
+.love .heart{display:inline-block;color:#e5484d;animation:float 2.2s ease-in-out infinite}
+.love-ar{font-size:1.9rem;color:var(--saffron);margin:0 0 1.5rem}
+.cards{display:grid;gap:.8rem;text-align:start;margin-top:1rem}
+.card{display:grid;grid-template-columns:1fr auto;gap:1rem;align-items:center;background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);border-radius:1rem;padding:1rem 1.25rem}
+.card h3{margin:0;font-size:1.1rem}
+.card p{margin:.15rem 0 0;color:var(--muted);font-size:.95rem}
+.card a,.card button{font:inherit;font-weight:700;background:var(--green);color:var(--bg);border:0;border-radius:.6rem;padding:.65rem 1.2rem;cursor:pointer;text-decoration:none;white-space:nowrap}
+@media (max-width:560px){.card{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="pg-level" data-page="download">
+<div class="wrap">
+  <header>
+    <a href="index.html"><span class="ar" lang="ar">لهجتنا</span> Home</a>
+    <a href="index.html#levels">Levels</a>
+  </header>
+
+  <main>
+    <div class="lvl"><b>⬇</b><h1>Downloads</h1></div>
+    <p class="lead">Private area. Enter the security code to open it.</p>
+
+    <div class="gate" id="gate">
+      <h2>Security code</h2>
+      <form id="gform" novalidate>
+        <div class="pw">
+          <input id="gcode" type="password" autocomplete="off" placeholder="Enter security code" aria-label="Security code">
+          <button type="button" id="gshow">Show</button>
+        </div>
+        <p class="aerr" id="gerr" role="alert"></p>
+        <button class="qgo" type="submit">Unlock</button>
+      </form>
+    </div>
+
+    <div class="dl" id="dl" hidden>
+      <p class="love">I love Tahsin <span class="heart" aria-hidden="true">❤</span></p>
+      <p class="love-ar ar" lang="ar">أحب تحسين</p>
+      <div class="cards">
+        <div class="card">
+          <div><h3>A1 phrasebook (text file)</h3><p>Greetings, polite words and numbers with easy sounds. Made on your device.</p></div>
+          <a  href="files/Gulf Arabic Spoken.docx" download >Download</a>
+        </div>
+        <div class="card">
+          <div><h3>Full course (zip)</h3><p>All lessons A1 to C2. Put <b>spoken-saudi-arabic.zip</b> next to this page.</p></div>
+          <a href="files/100 arabic.docx" download >Download</a>
+        </div>
+      </div>
+      <p class="note" style="margin-top:1.5rem"><button type="button" class="link" id="glock">Lock this page</button></p>
+    </div>
+  </main>
+</div>
+<script src="script.js"></script>
+<script>
+(function(){
+var HASH='954400899149c27469c69c8b48fc78af0c165aa8cabe35d68f2f990881182abd';
+var gate=document.getElementById('gate'),dl=document.getElementById('dl'),
+    inp=document.getElementById('gcode'),err=document.getElementById('gerr');
+function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return('0'+b.toString(16)).slice(-2)}).join('')}
+function sha(s){
+  if(!(window.crypto&&crypto.subtle&&window.TextEncoder))return Promise.reject();
+  return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(hex);
+}
+function open(){gate.hidden=true;dl.hidden=false;document.querySelector('.lead').textContent='Welcome. Your downloads are ready.'}
+function lock(){dl.hidden=true;gate.hidden=false;inp.value='';document.querySelector('.lead').textContent='Private area. Enter the security code to open it.';try{sessionStorage.removeItem('sa-dl')}catch(e){}}
+try{if(sessionStorage.getItem('sa-dl')==='1')open()}catch(e){}
+document.getElementById('gform').addEventListener('submit',function(e){
+  e.preventDefault();err.textContent='';
+  sha(inp.value).then(function(h){
+    if(h===HASH){try{sessionStorage.setItem('sa-dl','1')}catch(x){}open()}
+    else{err.textContent='The security code is not correct.';inp.classList.remove('need');void inp.offsetWidth;inp.classList.add('need');inp.focus()}
+  },function(){err.textContent='This page needs a secure (https) connection to check the code.'});
+});
+document.getElementById('gshow').addEventListener('click',function(){var h=inp.type==='password';inp.type=h?'text':'password';this.textContent=h?'Hide':'Show'});
+document.getElementById('glock').addEventListener('click',lock);
+document.getElementById('dlbook').addEventListener('click',function(){
+  var t='Spoken Saudi Arabic: A1 phrasebook\n\n'+
+  'Hello (peace be with you): as-sa-LAA-mu a-LAY-kum\nWelcome, hello: HA-la wal-LAH\nGood morning: sa-BAAH il-KHAIR\nGood evening: ma-SAA il-KHAIR\n'+
+  'How are you? (man / woman): shlo-NAK / shlo-NICH\nFine, thank God: al-HAM-du lil-LAH, TAY-yib\nGoodbye: ma-as-sa-LAA-ma\n'+
+  'My name is ...: IS-mi ...\nWhat is your name?: wesh IS-mak\nI am from ...: a-NA min ...\nNice to meet you: ta-shar-RAF-na\n'+
+  'I didn\u2019t understand: ma fa-HIMT\nPlease say it again: AY-yid law sa-MAHT\nPlease, excuse me: law sa-MAHT\nThank you: SHUK-ran\n'+
+  'You\u2019re welcome: AF-wan\nWith pleasure: ab-SHIR\nGod willing: in sha-LLAH\n\nNumbers 1-10: WAA-hid, ith-NEEN, tha-LAA-tha, AR-ba-a, KHAM-sa, SIT-ta, SAB-a, tha-MAA-ni-ya, TIS-a, ASH-ra\n';
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain;charset=utf-8'}));
+  a.download='saudi-arabic-a1-phrasebook.txt';document.body.appendChild(a);a.click();a.remove();
+});
+})();
+</script>
+</body>
+</html>
