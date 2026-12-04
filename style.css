@@ -166,37 +166,101 @@ body.pg-level .nums .num .ar{line-height:1.6}
 .fmt-note[hidden]{display:none}
 .mk{font-family:var(--ar);font-size:1.35rem;color:var(--ink)}
 
-/* ================= Result and certificate ================= */
+/* ================= Result and quiz bits ================= */
 body.pg-level .qend .pct{font-size:1.3rem;font-weight:700;margin:.1rem 0}
 body.pg-level .qend .gr{margin:.3rem 0 .8rem}
 .gbadge{display:inline-block;font-weight:700;padding:.25rem .9rem;border-radius:2rem;margin-inline-end:.4rem;animation:popIn .6s .2s both}
 .g-ok{background:var(--green);color:var(--bg)}
 .g-no{background:#c0392b;color:#fff}
 body.pg-level .qend .scale{color:var(--muted);font-size:.88rem}
-.cname{display:block;max-width:22rem;margin:1rem auto;text-align:start;font-weight:700}
-.cname input{display:block;width:100%;margin-top:.3rem;font:inherit;padding:.65rem .9rem;border:2px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--ink)}
-.cname input:focus{outline:3px solid var(--saffron);outline-offset:2px}
+.logmsg{font-weight:700;margin:1rem 0 .6rem}
+.cname,.modal label{display:block;max-width:24rem;margin:1rem auto;text-align:start;font-weight:700}
+.cname input,.modal input{display:block;width:100%;margin-top:.3rem;font:inherit;font-weight:400;padding:.65rem .9rem;border:2px solid var(--line);border-radius:.6rem;background:var(--glass-strong);color:var(--ink)}
+.cname input:focus,.modal input:focus{outline:3px solid var(--saffron);outline-offset:2px}
 .cname input.need{border-color:#c0392b;animation:shake .4s}
 .qgo.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
-#cert{position:fixed;inset:0;background:rgba(5,15,12,.75);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:50;overflow:auto;animation:fadeIn .3s both}
-.cert-card{max-width:880px;width:100%;margin:auto}
-.certificate{background:#fffdf6;color:#1d2b24;border:10px double #b87a00;border-radius:.5rem;padding:1.6rem 2rem;text-align:center;font-family:var(--la);animation:popIn .7s both;box-shadow:0 20px 60px rgba(0,0,0,.4)}
-.certificate p{margin:.25rem 0}
-.certificate .orn{color:#b87a00;letter-spacing:.5em;animation:float 3s ease-in-out infinite}
-.certificate .csmall{color:#51635a;font-size:.95rem}
-.certificate .ct{font-size:clamp(1.5rem,4.2vw,2.5rem);line-height:1.1;margin:.2rem 0;color:#0f6b5c;letter-spacing:.03em;text-transform:uppercase}
-.certificate .ca{font-family:var(--ar);font-size:2rem;color:#b87a00;direction:rtl}
-.certificate .cn{font-size:clamp(1.7rem,5vw,2.8rem);font-weight:700;display:inline-block;border-bottom:2px solid #b87a00;padding:0 1.5rem;margin:.4rem 0}
-.certificate .cl{font-size:clamp(1.1rem,3vw,1.6rem);font-weight:700;color:#0f6b5c}
-.certificate .cm{display:flex;justify-content:center;gap:1.5rem;flex-wrap:wrap;margin:1rem 0}
-.certificate .cm>div{min-width:7rem;border:2px solid #0f6b5c;border-radius:.6rem;padding:.4rem .9rem}
-.certificate .cm b{display:block;font-size:1.6rem;color:#0f6b5c}
-.certificate span{font-size:.85rem;color:#51635a}
-.certificate .cfoot{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:.8rem}
-.certificate .cfoot b{display:block;font-size:.95rem}
-.seal{width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f7d37a,#b87a00);color:#fff!important;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.4rem!important;box-shadow:0 0 0 4px #fffdf6,0 0 0 6px #b87a00}
-.cert-actions{display:flex;gap:.75rem;justify-content:center;margin-top:1rem;flex-wrap:wrap}
+
+/* ================= A4 certificate (297 x 210 mm) ================= */
+#cert{position:fixed;inset:0;background:rgba(5,15,12,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;align-items:flex-start;justify-content:center;padding:1rem;z-index:50;overflow:auto;animation:fadeIn .3s both}
+.cert-card{margin:auto}
+.cert-wrap{width:calc(1123px*var(--s,1));height:calc(794px*var(--s,1));margin:0 auto}
+.certificate.a4{width:1123px;height:794px;transform:scale(var(--s,1));transform-origin:top left;box-sizing:border-box;padding:44px 72px;border:12px double #b87a00;background:#fffdf6;color:#1d2b24;font-family:var(--la);text-align:center;display:flex;flex-direction:column;justify-content:space-between;animation:popIn .7s both;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.certificate p{margin:4px 0}
+.certificate .orn{color:#b87a00;letter-spacing:.5em;font-size:20px;animation:float 3s ease-in-out infinite}
+.certificate .csmall{color:#51635a;font-size:19px}
+.certificate .ct{font-size:54px;line-height:1.1;margin:6px 0;color:#0f6b5c;letter-spacing:.04em;text-transform:uppercase}
+.certificate .ca{font-family:var(--ar);font-size:42px;color:#b87a00;direction:rtl;line-height:1.5}
+.certificate .cn{font-size:62px;font-weight:700;display:inline-block;border-bottom:3px solid #b87a00;padding:0 40px;margin:8px 0;line-height:1.25}
+.certificate .cl{font-size:34px;font-weight:700;color:#0f6b5c}
+.certificate .cm{display:flex;justify-content:center;gap:24px;margin-top:18px}
+.certificate .cm>div{min-width:150px;border:2px solid #0f6b5c;border-radius:10px;padding:8px 18px}
+.certificate .cm b{display:block;font-size:30px;color:#0f6b5c}
+.certificate span{font-size:15px;color:#51635a}
+.certificate .cfoot{display:flex;justify-content:space-between;align-items:center}
+.certificate .cfoot b{display:block;font-size:18px}
+.seal{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f7d37a,#b87a00);color:#fff!important;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:28px!important;box-shadow:0 0 0 5px #fffdf6,0 0 0 8px #b87a00}
+.cert-actions{display:flex;gap:.75rem;justify-content:center;margin:1rem 0;flex-wrap:wrap}
 .cert-actions .qgo.alt{background:#fffdf6;color:#1d2b24}
+
+/* ================= Login window and account button ================= */
+.acct{display:inline-flex;align-items:center;gap:.45rem;font:inherit;font-weight:700;color:var(--ink);background:var(--glass-strong);border:1px solid var(--glass-line);border-radius:2rem;padding:.25rem .85rem .25rem .3rem;cursor:pointer;transition:transform .15s,border-color .2s}
+.acct:hover{border-color:var(--green);transform:translateY(-2px)}
+.acct .av{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--green);color:var(--bg);font-size:.95rem}
+#auth{position:fixed;inset:0;background:rgba(5,15,12,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:55;overflow:auto;animation:fadeIn .25s both}
+.modal{position:relative;width:100%;max-width:440px;background:var(--glass-strong);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border:1px solid var(--glass-line);border-radius:1.2rem;padding:1.6rem;box-shadow:0 24px 70px rgba(0,0,0,.35);animation:popIn .4s both}
+.modal h2{margin:0 0 .8rem}
+.modal .x{position:absolute;top:.6rem;inset-inline-end:.8rem;font:inherit;font-size:1.6rem;line-height:1;background:none;border:0;color:var(--muted);cursor:pointer}
+.modal .tabs{display:flex;gap:.4rem;margin-bottom:.4rem}
+.modal .tabs button{flex:1;font:inherit;font-weight:700;padding:.5rem;border-radius:.6rem;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.modal .tabs button[aria-pressed="true"]{background:var(--green);color:var(--bg);border-color:var(--green)}
+.modal label{max-width:none;margin:.8rem 0}
+.modal .pw{display:flex;gap:.4rem;margin-top:.3rem}
+.modal .pw input{margin-top:0}
+.modal .pw button{font:inherit;font-weight:700;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:.6rem;padding:0 .8rem;cursor:pointer}
+.aerr{color:#c0392b;font-weight:700;min-height:1.4rem;margin:.3rem 0}
+.modal .qgo{margin:.2rem .3rem .2rem 0}
+.modal .small{color:var(--muted);font-size:.88rem;margin:.9rem 0 0}
+.link{font:inherit;background:none;border:0;color:var(--green);text-decoration:underline;cursor:pointer;padding:0}
+.prog{display:grid;gap:.5rem;margin:.8rem 0}
+.prow{display:grid;grid-template-columns:1fr 1fr;gap:.1rem .8rem;text-decoration:none;background:var(--glass);border:1px solid var(--glass-line);border-radius:.7rem;padding:.55rem .8rem;font-size:.92rem}
+.prow b{grid-column:1/-1}
+.prow span{color:var(--muted)}
+.prow:hover{border-color:var(--green)}
+body.modal-open,body.cert-open{overflow:hidden}
+
+/* ================= Speaking test ================= */
+.speak{background:var(--glass);border:1px solid var(--glass-line);border-radius:1rem;padding:1.25rem 1.5rem}
+.sp-start p{margin:.4rem 0}
+.sp-card{display:flex;flex-direction:column;align-items:center;gap:.2rem;text-align:center;padding:1rem 0}
+.sp-card .ar{font-size:2.6rem;line-height:1.6}
+.sp-card .tr{color:var(--green);font-weight:700;font-size:1.1rem}
+.sp-card .en{color:var(--muted)}
+.sp-btns{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap;margin:.6rem 0}
+.sp-status{min-height:3rem;text-align:center;margin:.8rem 0;font-size:1.02rem}
+.heard{font-family:var(--ar);font-size:1.5rem;direction:rtl;unicode-bidi:isolate}
+.qgo.mic.live{background:#c0392b;color:#fff;animation:pulseRed 1s infinite}
+.rec-dot{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;background:#c0392b;vertical-align:middle;animation:pulseRed 1s infinite}
+@keyframes pulseRed{0%{box-shadow:0 0 0 0 rgba(192,57,43,.6)}100%{box-shadow:0 0 0 14px rgba(192,57,43,0)}}
+.sp-list{list-style:none;padding:0;margin:.8rem auto 1.2rem;max-width:30rem;text-align:start}
+.sp-list li{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.35rem 0;border-bottom:1px solid var(--line)}
+.sp-list .ar{font-size:1.5rem}
+
+/* ================= Frosted glass ================= */
+:root{--glass:rgba(255,255,255,.55);--glass-strong:rgba(255,255,255,.74);--glass-line:rgba(255,255,255,.75);--glass-shadow:0 8px 32px rgba(15,70,60,.13)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--glass:rgba(20,40,33,.52);--glass-strong:rgba(20,40,33,.72);--glass-line:rgba(255,255,255,.13);--glass-shadow:0 8px 32px rgba(0,0,0,.4)}}
+:root[data-theme="dark"]{--glass:rgba(20,40,33,.52);--glass-strong:rgba(20,40,33,.72);--glass-line:rgba(255,255,255,.13);--glass-shadow:0 8px 32px rgba(0,0,0,.4)}
+body.pg-home::before,body.pg-level::before{content:"";position:fixed;inset:-12%;z-index:-1;background:radial-gradient(38% 34% at 14% 18%,rgba(15,107,92,.38),transparent 70%),radial-gradient(34% 34% at 86% 14%,rgba(240,184,60,.36),transparent 70%),radial-gradient(44% 40% at 72% 86%,rgba(59,130,246,.24),transparent 70%),radial-gradient(34% 34% at 8% 86%,rgba(229,72,77,.16),transparent 70%);animation:drift 20s ease-in-out infinite}
+body.pg-home header,body.pg-level header{position:sticky;top:calc(.5rem + env(safe-area-inset-top,0px));z-index:20;margin-top:.6rem;padding:.65rem 1.1rem;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1px solid var(--glass-line);border-radius:1.1rem;box-shadow:var(--glass-shadow);gap:.6rem 1rem}
+body.pg-home .chat,body.pg-home .step,body.pg-home .dialect,body.pg-level .list,body.pg-level .quiz,body.pg-level .review,body.pg-level .speak,.fmt-note{background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}
+body.pg-level .review{background:color-mix(in srgb,var(--saffron-bg) 55%,transparent)}
+body.pg-level .speak{border-radius:1rem}
+.fmt-note{border-radius:.9rem;margin:.5rem 0 0;max-width:none;padding:.6rem 1rem}
+body.pg-home .chat .msg.a,body.pg-level .msg:not(.b),body.pg-level .num,.fmt button,.toc a,body.pg-level .opt{background:var(--glass-strong);border-color:var(--glass-line)}
+body.pg-level .row:hover,body.pg-home .step:hover{background:color-mix(in srgb,var(--green) 11%,var(--glass-strong))}
+body.pg-level .opt.good{background:color-mix(in srgb,var(--green) 22%,var(--glass-strong))}
+body.pg-level .opt.bad{background:color-mix(in srgb,#c0392b 18%,var(--glass-strong))}
+.fmt button[aria-pressed="true"]{background:var(--green);color:var(--bg)}
+body.pg-level .row{border-color:var(--glass-line)}
 
 /* ================= Animations ================= */
 @keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
@@ -256,13 +320,26 @@ body.pg-level .row.reveal.in:hover{transition-delay:0ms}
   .reveal{opacity:1;transform:none}
 }
 
-/* ================= Print: only the certificate ================= */
+/* ================= Print: only the certificate, on A4 landscape ================= */
 @media print{
-  @page{size:landscape;margin:8mm}
-  body.cert-open .wrap,body.cert-open .confetti,body.cert-open .fmt-note{display:none!important}
-  body.cert-open{background:#fff!important}
-  body.cert-open #cert{position:static;background:none;padding:0;display:block;animation:none}
+  @page{size:297mm 210mm;margin:0}
+  html,body{margin:0!important;padding:0!important}
+  :root{padding:0!important}
+  body.cert-open::before{display:none}
+  body.cert-open>*:not(#cert){display:none!important}
+  body.cert-open{background:#fff!important;overflow:visible}
+  body.cert-open #cert{position:static;display:block;background:none;padding:0;overflow:visible;-webkit-backdrop-filter:none;backdrop-filter:none;animation:none}
   body.cert-open .cert-actions{display:none}
-  body.cert-open .certificate{box-shadow:none;animation:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body.cert-open .certificate .orn,body.cert-open .seal{animation:none}
+  body.cert-open .cert-wrap{width:1123px;height:794px;margin:0;--s:1!important}
+  body.cert-open .certificate.a4{transform:none;box-shadow:none;animation:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.cert-open .certificate .orn{animation:none}
+}
+
+/* ================= Small screens: compact header ================= */
+@media (max-width:640px){
+  body.pg-home header,body.pg-level header{position:static;padding:.55rem .8rem}
+  .fmt>span{display:none}
+  .fmt button{padding:.25rem .65rem;font-size:.85rem}
+  .acct span{max-width:5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .certificate.a4{box-shadow:0 8px 24px rgba(0,0,0,.3)}
 }

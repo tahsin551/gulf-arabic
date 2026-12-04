@@ -126,8 +126,203 @@ function setupReveal(){
     el.classList.add('reveal');io.observe(el);
   });
 }
+/* ---- Grades and helpers ---- */
+var GR=[[90,'A+','Excellent'],[80,'A','Very good'],[70,'B','Good'],[60,'C','Pass'],[50,'D','Needs more practice'],[0,'F','Not passed']];
+function grade(p){for(var i=0;i<GR.length;i++)if(p>=GR[i][0])return GR[i]}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+var LV=[['a1','A1 · First words'],['a2','A2 · Daily life'],['b1','B1 · Real conversations'],['b2','B2 · Confident talk'],['c1','C1 · Natural speech'],['c2','C2 · Like a local']];
+
+/* ---- Accounts: saved only in this browser (no server) ---- */
+var Auth=(function(){
+  var cur=null;
+  function jget(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+  function jset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  function b64(buf){var a=new Uint8Array(buf),s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)}
+  function unb64(s){var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
+  function derive(pw,salt){
+    if(!(window.crypto&&crypto.subtle&&window.TextEncoder))return Promise.reject(new Error('nocrypto'));
+    return crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']).then(function(k){
+      return crypto.subtle.deriveBits({name:'PBKDF2',salt:salt,iterations:150000,hash:'SHA-256'},k,256);
+    }).then(b64);
+  }
+  var NOSEC={error:'Accounts need a secure page (https) in this browser. Please host the site with https.'};
+  var api={
+    users:function(){return jget('sa-users',{})},
+    user:function(){return cur},
+    init:function(){var em=null;try{em=localStorage.getItem('sa-session')}catch(e){}var u=api.users()[em];cur=u?{email:em,name:u.name}:null},
+    signup:function(name,email,pw){
+      email=(email||'').trim().toLowerCase();name=(name||'').trim();
+      if(name.length<2)return Promise.resolve({error:'Please type your name.'});
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return Promise.resolve({error:'Please type a valid email address.'});
+      if((pw||'').length<6)return Promise.resolve({error:'Use a password with at least 6 characters.'});
+      var us=api.users();if(us[email])return Promise.resolve({error:'This email already has an account. Please log in.'});
+      var salt;try{salt=crypto.getRandomValues(new Uint8Array(16))}catch(e){return Promise.resolve(NOSEC)}
+      return derive(pw,salt).then(function(h){
+        us[email]={name:name,salt:b64(salt),hash:h,created:Date.now()};jset('sa-users',us);
+        try{localStorage.setItem('sa-session',email)}catch(e){}
+        cur={email:email,name:name};return {ok:1};
+      },function(){return NOSEC});
+    },
+    login:function(email,pw){
+      email=(email||'').trim().toLowerCase();
+      var u=api.users()[email];
+      if(!u)return Promise.resolve({error:'No account found for this email. Create an account first.'});
+      return derive(pw||'',unb64(u.salt)).then(function(h){
+        if(h!==u.hash)return {error:'The password is not correct.'};
+        try{localStorage.setItem('sa-session',email)}catch(e){}
+        cur={email:email,name:u.name};return {ok:1};
+      },function(){return NOSEC});
+    },
+    logout:function(){cur=null;try{localStorage.removeItem('sa-session')}catch(e){}},
+    reset:function(email){email=(email||'').trim().toLowerCase();var us=api.users();if(!us[email])return false;delete us[email];jset('sa-users',us);try{localStorage.removeItem('sa-data:'+email)}catch(e){}if(cur&&cur.email===email)api.logout();return true},
+    data:function(){var d=jget('sa-data:'+(cur?cur.email:'guest'),null)||{};d.best=d.best||{};d.hist=d.hist||[];d.seen=d.seen||{};d.speak=d.speak||{};d.certs=d.certs||{};return d},
+    save:function(d){jset('sa-data:'+(cur?cur.email:'guest'),d)},
+    record:function(pg,p){var d=api.data();if(p>(d.best[pg]||0))d.best[pg]=p;d.hist.push({page:pg,pct:p,t:Date.now()});if(d.hist.length>60)d.hist=d.hist.slice(-60);api.save(d)}
+  };
+  return api;
+})();
+Auth.init();
+
+/* ---- Login window ---- */
+function closeAuth(){var m=document.getElementById('auth');if(m)m.remove();document.body.classList.remove('modal-open')}
+function showModal(html,label){
+  closeAuth();
+  var m=document.createElement('div');m.id='auth';
+  m.innerHTML='<div class="modal" role="dialog" aria-modal="true" aria-label="'+label+'"><button type="button" class="x" id="axclose" aria-label="Close">×</button>'+html+'</div>';
+  document.body.appendChild(m);document.body.classList.add('modal-open');return m;
+}
+function openAuth(tab){
+  tab=tab==='signup'?'signup':'login';var su=tab==='signup';
+  var m=showModal('<h2>'+(su?'Create your account':'Welcome back')+'</h2><div class="tabs"><button type="button" data-t="login" aria-pressed="'+!su+'">Log in</button><button type="button" data-t="signup" aria-pressed="'+su+'">Create account</button></div><form id="aform" novalidate>'+(su?'<label>Your name<input id="an" type="text" maxlength="40" autocomplete="name" placeholder="Full name"></label>':'')+'<label>Email address<input id="ae" type="email" autocomplete="email" placeholder="you@example.com"></label><label>Password<span class="pw"><input id="ap" type="password" autocomplete="'+(su?'new-password':'current-password')+'" placeholder="At least 6 characters"><button type="button" id="ashow">Show</button></span></label><p class="aerr" id="aerr" role="alert"></p><button class="qgo" type="submit" id="asub">'+(su?'Create account':'Log in')+'</button> <button type="button" class="qgo alt" id="aguest">Continue as guest</button></form><p class="small">Your account is saved only in this browser, on this device. There is no server, so nobody can recover a forgotten password. '+(su?'':'<button type="button" class="link" id="aforgot">Forgot password?</button>')+'</p>','Log in');
+  var f=m.querySelector('#aform'),err=m.querySelector('#aerr');
+  m.querySelector('.tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(b)openAuth(b.dataset.t)});
+  m.querySelector('#ashow').addEventListener('click',function(){var i=m.querySelector('#ap'),h=i.type==='password';i.type=h?'text':'password';this.textContent=h?'Hide':'Show'});
+  m.querySelector('#aguest').addEventListener('click',closeAuth);
+  var fg=m.querySelector('#aforgot');
+  if(fg)fg.addEventListener('click',function(){
+    var em=m.querySelector('#ae').value;
+    if(!em){err.textContent='Type your email first, then tap “Forgot password?” again.';return}
+    if(!Auth.users()[em.trim().toLowerCase()]){err.textContent='No account found for this email.';return}
+    if(confirm('To reset, this account and its saved progress will be deleted from this device. Then you can create it again with a new password. Continue?')){Auth.reset(em);err.textContent='Account removed. Tap “Create account” to start again.'}
+  });
+  f.addEventListener('submit',function(e){
+    e.preventDefault();err.textContent='';var btn=m.querySelector('#asub');btn.disabled=true;
+    var p=su?Auth.signup(m.querySelector('#an').value,m.querySelector('#ae').value,m.querySelector('#ap').value):Auth.login(m.querySelector('#ae').value,m.querySelector('#ap').value);
+    p.then(function(r){btn.disabled=false;if(r.error){err.textContent=r.error;return}closeAuth();document.dispatchEvent(new Event('sa-auth'))});
+  });
+  var first=m.querySelector(su?'#an':'#ae');if(first)first.focus();
+}
+function openAccount(){
+  var u=Auth.user();if(!u){openAuth('login');return}
+  var d=Auth.data();
+  var rows=LV.map(function(l){
+    var b=d.best[l[0]],s=d.speak[l[0]],c=d.certs[l[0]];
+    return '<a class="prow" href="'+(l[0])+'.html"><b>'+l[1]+'</b><span>Quiz: '+(b!=null?b+'% · '+grade(b)[1]:'not taken')+'</span><span>Speaking: '+(s?s.score+'%':'not taken')+'</span><span>'+(c?'✓ Certificate':'—')+'</span></a>';
+  }).join('');
+  var m=showModal('<h2>'+esc(u.name)+'</h2><p class="small">'+esc(u.email)+'</p><div class="prog">'+rows+'</div><button type="button" class="qgo alt" id="alogout">Log out</button>','My account');
+  m.querySelector('#alogout').addEventListener('click',function(){Auth.logout();closeAuth();document.dispatchEvent(new Event('sa-auth'))});
+}
+document.addEventListener('click',function(e){if(e.target.id==='axclose'||e.target.id==='auth')closeAuth()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeAuth()});
+function mountAcct(){
+  var hd=document.querySelector('header');if(!hd)return;
+  var b=document.createElement('button');b.type='button';b.className='acct';b.id='acct';
+  hd.appendChild(b);
+  function sync(){var u=Auth.user();b.innerHTML=u?'<i class="av">'+esc(u.name.charAt(0).toUpperCase())+'</i><span>'+esc(u.name.split(' ')[0])+'</span>':'<i class="av">☺</i><span>Log in</span>';b.setAttribute('aria-label',u?'My account':'Log in or create an account')}
+  sync();
+  b.addEventListener('click',function(){Auth.user()?openAccount():openAuth('login')});
+  document.addEventListener('sa-auth',sync);
+}
+
+/* ---- Speaking test ---- */
+function initSpeak(){
+  var box=document.getElementById('sbox');if(!box)return;
+  var pg=document.body.getAttribute('data-page');
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition,selfMode=!SR;
+  var SN=8,items=[],idx=0,res=[],best=0,rec=null,busy=false,timer=null;
+  function norm(s){return strip(s).replace(/[إأآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[ؤئ]/g,'ء').replace(/[^\u0621-\u064A]/g,'')}
+  function lev(a,b){var p=[],i,j;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){var c=[i];for(j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+  function sim(a,b){a=norm(a);b=norm(b);if(!a||!b)return 0;return Math.max(0,1-lev(a,b)/Math.max(a.length,b.length))}
+  function hid(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
+  function pool(){
+    var out=[];
+    document.querySelectorAll('.list .row').forEach(function(r){
+      if(r.closest('#letters'))return;
+      var a=r.querySelector('.ar'),t=r.querySelector('.tr'),e=r.querySelector('.en');if(!a||!t||!e)return;
+      var ar=strip(a.dataset.p||a.textContent),ex=ar.split('/')[0].replace(/\.\.\./g,'').trim();
+      if(norm(ex).length<2)return;
+      out.push({ar:ar,ex:ex,tr:t.textContent,en:e.textContent,id:'s'+hid(ar)});
+    });
+    return out;
+  }
+  function verdict(s){return s>=80?'✅ Great!':s>=55?'🟡 Almost. Try once more.':'❌ Not clear yet. Listen and try again.'}
+  function startScreen(){
+    box.innerHTML='<div class="sp-start"><p>Say <b>'+SN+' phrases</b> out loud. You get a mark for each one, and a grade at the end.</p><p class="small">'+(selfMode?'This browser cannot listen to you, so you will check yourself and rate each phrase.':'Allow the microphone when your browser asks. Speech listening works best in Chrome or Edge, on an https page. The listener may prefer formal Arabic, so treat the marks as a guide.')+'</p><button type="button" class="qgo" id="sgo">Start speaking test</button></div>';
+  }
+  function begin(){
+    var d=Auth.data(),key='sp-'+pg,seen=d.seen[key]||[],mk={};seen.forEach(function(k){mk[k]=1});
+    var all=pool(),fresh=shuffle(all.filter(function(x){return !mk[x.id]}));
+    var chosen=fresh.length>=SN?fresh.slice(0,SN):fresh.concat(shuffle(all.filter(function(x){return mk[x.id]})).slice(0,SN-fresh.length));
+    if(fresh.length<SN)seen=[];
+    d.seen[key]=seen.concat(chosen.map(function(x){return x.id}));Auth.save(d);
+    items=chosen;idx=0;res=[];best=0;show();
+  }
+  function show(){
+    var it=items[idx];best=0;busy=false;
+    box.innerHTML='<div class="qprog">Phrase '+(idx+1)+' of '+items.length+'</div><div class="qbar"><i style="width:'+(idx/items.length*100)+'%"></i></div><div class="sp-card"><span class="ar" lang="ar">'+esc(it.ar)+'</span><span class="tr">'+esc(it.tr)+'</span><span class="en">'+esc(it.en)+'</span></div><div class="sp-btns"><button type="button" class="qhear" id="shear">🔊 Hear it</button>'+(selfMode?'':'<button type="button" class="qgo mic" id="smic">🎤 Say it</button>')+'<button type="button" class="qhear" id="sskip">Skip</button></div>'+(selfMode?'<div class="sp-btns"><button type="button" class="qgo" data-r="90">I said it clearly</button><button type="button" class="qgo alt" data-r="60">Almost</button><button type="button" class="qgo alt" data-r="30">Need practice</button></div>':'')+'<div class="sp-status" id="sstat" role="status" aria-live="polite">'+(selfMode?'Hear it, say it, then rate yourself.':'Tap “Say it” and speak the phrase.')+'</div><div id="snextbox"></div>';
+  }
+  function afterResult(){
+    var last=idx===items.length-1;
+    document.getElementById('snextbox').innerHTML='<button type="button" class="qgo" id="snext">'+(last?'See my result':'Next phrase')+'</button>';
+    var n=document.getElementById('snext');if(n)n.focus();
+  }
+  function listen(){
+    if(busy)return;busy=true;var it=items[idx],st=document.getElementById('sstat'),mic=document.getElementById('smic');
+    try{speechSynthesis.cancel()}catch(e){}
+    st.innerHTML='<span class="rec-dot"></span> Listening… speak now';if(mic)mic.classList.add('live');
+    var done=false;
+    function finish(err,r){
+      if(done)return;done=true;busy=false;clearTimeout(timer);if(mic)mic.classList.remove('live');
+      if(err){
+        if(err==='not-allowed'||err==='service-not-allowed'||err==='audio-capture'){selfMode=true;show();document.getElementById('sstat').textContent='The microphone is not available here (allow it in the browser, or use an https page). You can check yourself instead.';return}
+        st.textContent=err==='no-speech'?'I did not hear anything. Tap “Say it” and try again.':err==='network'?'The listening service could not be reached. Check your internet and try again.':'Something went wrong. Please try again.';return;
+      }
+      var sc=Math.round(r.s*100);if(sc>best)best=sc;
+      st.innerHTML='You said: <span class="heard">'+esc(r.t)+'</span><br><b>'+sc+'%</b> · '+verdict(sc);
+      afterResult();
+    }
+    try{
+      rec=new SR();rec.lang='ar-SA';rec.interimResults=false;rec.maxAlternatives=5;rec.continuous=false;
+      rec.onresult=function(e){var bst=null;for(var i=0;i<e.results[0].length;i++){var t=e.results[0][i].transcript,s=sim(t,it.ex);if(!bst||s>bst.s)bst={t:t,s:s}}finish(null,bst)};
+      rec.onerror=function(e){finish(e.error||'error')};
+      rec.onend=function(){finish('no-speech')};
+      rec.start();timer=setTimeout(function(){try{rec.stop()}catch(e){}},7000);
+    }catch(e){finish('error')}
+  }
+  function next(){res.push({ar:items[idx].ar,en:items[idx].en,s:best});idx++;if(idx>=items.length)result();else show()}
+  function result(){
+    var avg=Math.round(res.reduce(function(a,r){return a+r.s},0)/res.length),g=grade(avg);
+    var d=Auth.data();if(!d.speak[pg]||avg>d.speak[pg].score)d.speak[pg]={score:avg,t:Date.now()};Auth.save(d);
+    var list=res.map(function(r){return '<li><span class="ar" lang="ar">'+esc(r.ar)+'</span><span>'+r.s+'% '+(r.s>=80?'✅':r.s>=55?'🟡':'❌')+'</span></li>'}).join('');
+    box.innerHTML='<div class="qend"><b>'+avg+'%</b><p class="gr"><span class="gbadge '+(avg>=60?'g-ok':'g-no')+'">Grade '+g[1]+'</span> '+g[2]+'</p><p>'+(avg>=60?'Well done! Your speaking mark is saved.':'Keep practising. Listen to each phrase, then try again.')+'</p><ul class="sp-list">'+list+'</ul><button type="button" class="qgo" id="sgo">Try again with new phrases</button></div>';
+    if(avg>=60)confetti();
+  }
+  box.addEventListener('click',function(e){
+    var t=e.target.closest('button');if(!t)return;
+    if(t.id==='sgo'){begin();return}
+    if(t.id==='shear'){say(items[idx].ex);return}
+    if(t.id==='smic'){listen();return}
+    if(t.id==='sskip'){try{if(rec)rec.abort()}catch(x){}busy=false;next();return}
+    if(t.id==='snext'){next();return}
+    if(t.dataset.r){best=+t.dataset.r;document.getElementById('sstat').textContent='Marked: '+best+'%';afterResult()}
+  });
+  startScreen();
+}
+
 function initUI(){
-  mountFmt();applyFmt(document);
+  mountFmt();mountAcct();initSpeak();applyFmt(document);
+  var sb=document.getElementById('sbox');if(sb&&window.MutationObserver)new MutationObserver(function(){applyFmt(sb)}).observe(sb,{childList:true});
+
   var qb2=document.getElementById('qbox');
   if(qb2&&window.MutationObserver)new MutationObserver(function(){applyFmt(qb2)}).observe(qb2,{childList:true});
   setupReveal();
@@ -181,37 +376,82 @@ if(pb)pb.addEventListener('click',function(){
 });
 
 /* ---- Quiz ---- */
-var Q=QUIZ[page],qb=document.getElementById('qbox');
-if(qb&&Q){
+var QP=QUIZ[page],Q=null,qb=document.getElementById('qbox');
+if(qb&&QP){
   var qi=0,sc=0,ans=false;
   var shuf=function(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a};
 
-  /* ---- Grades, result screen and certificate ---- */
-  var GR=[[90,'A+','Excellent'],[80,'A','Very good'],[70,'B','Good'],[60,'C','Pass'],[50,'D','Needs more practice'],[0,'F','Not passed']];
-  var grade=function(p){for(var i=0;i<GR.length;i++)if(p>=GR[i][0])return GR[i]};
+  /* ---- Random questions every attempt ---- */
+  var QN=30;
+  var hid=function(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)};
+  var qid=function(q){return hid(q[0]+'|'+strip(q[1]||'')+'|'+strip(q[2]))};
+  var pool=null;
+  var buildPool=function(){
+    var out=QP.slice(),have={};out.forEach(function(q){have[qid(q)]=1});
+    var rows=[],nums=[];
+    document.querySelectorAll('.list .row').forEach(function(r){
+      if(r.closest('#letters'))return;
+      var a=r.querySelector('.ar'),e=r.querySelector('.en');if(!a||!e)return;
+      rows.push([strip(a.dataset.p||a.textContent),e.textContent.trim()]);
+    });
+    document.querySelectorAll('.num').forEach(function(n){
+      var a=n.querySelector('.ar'),d=n.querySelector('.d');if(a&&d)nums.push([strip(a.dataset.p||a.textContent),d.textContent.trim()]);
+    });
+    var add=function(q){var k=qid(q);if(!have[k]){have[k]=1;out.push(q)}};
+    var other=function(list,col,ans){var u=[];shuffle(list.map(function(x){return x[col]})).forEach(function(x){if(x!==ans&&u.indexOf(x)<0&&u.length<3)u.push(x)});return u};
+    var plain=rows.filter(function(x){return x[0].indexOf('/')<0&&x[0].indexOf('...')<0});
+    rows.forEach(function(r){
+      var w=other(rows,1,r[1]);if(w.length===3)add(['What does this mean?',r[0],r[1],w]);
+      if(r[0].indexOf('/')<0&&r[0].indexOf('...')<0&&r[1].length<70){var v=other(plain,0,r[0]);if(v.length===3)add(['How do you say “'+r[1]+'”?','',r[0],v])}
+    });
+    nums.forEach(function(n){var w=other(nums,1,n[1]);if(w.length===3)add(['Which number is this?',n[0],n[1],w])});
+    return out;
+  };
+  var pickQ=function(){
+    if(!pool)pool=buildPool();
+    var d=Auth.data(),seen=d.seen[page]||[],mk={};seen.forEach(function(k){mk[k]=1});
+    var fresh=shuffle(pool.filter(function(q){return !mk[qid(q)]})),pk;
+    if(fresh.length>=QN)pk=fresh.slice(0,QN);
+    else{pk=fresh.concat(shuffle(pool.filter(function(q){return mk[qid(q)]})).slice(0,QN-fresh.length));seen=[]}
+    d.seen[page]=seen.concat(pk.map(qid));Auth.save(d);
+    return shuffle(pk);
+  };
+  Q=pickQ();
+
+  /* ---- Result screen and A4 certificate ---- */
   var lvlCode=(document.querySelector('.lvl b')||{}).textContent||page.toUpperCase();
   var lvlName=(document.querySelector('.lvl h1')||{}).textContent||'';
-  var savedName='';try{savedName=localStorage.getItem('sa-name')||''}catch(e){}
-  var endScreen=function(){
-    var p=Math.round(sc/Q.length*100),g=grade(p),pass=p>=60;
-    try{var k='sa-best-'+page;if(p>(+localStorage.getItem(k)||0))localStorage.setItem(k,p)}catch(e){}
+  var showEnd=function(){
+    var p=Math.round(sc/Q.length*100),g=grade(p),pass=p>=60,u=Auth.user();
     var msg=pass?(p>=90?'Excellent work! You are ready for the next level.':'Well done! You passed this level.'):'Keep practising. Go through the lessons again, then try the quiz. You need 60% to get a certificate.';
     var scale=GR.slice(0,5).map(function(r){return r[0]+'%+ = '+r[1]}).join(' · ');
-    qb.innerHTML='<div class="qend"><b>'+sc+' / '+Q.length+'</b><p class="pct">'+p+'%</p><p class="gr"><span class="gbadge '+(pass?'g-ok':'g-no')+'">Grade '+g[1]+'</span> '+g[2]+'</p><p>'+msg+'</p><p class="scale">'+scale+' · below 50% = F</p>'+(pass?'<label class="cname">Your name for the certificate<input id="cname" type="text" maxlength="40" autocomplete="name" placeholder="Type your full name" value="'+esc(savedName).replace(/"/g,'&quot;')+'"></label><button type="button" class="qgo" id="qcert">Get my certificate</button> ':'')+'<button type="button" class="qgo alt" id="qrestart">Try again</button></div>';
-    if(pass)confetti();
+    var cert='';
+    if(pass)cert=u?'<label class="cname">Name on the certificate<input id="cname" type="text" maxlength="40" autocomplete="name" value="'+esc(u.name).replace(/"/g,'&quot;')+'"></label><button type="button" class="qgo" id="qcert">Get my certificate</button> ':'<p class="logmsg">Log in or create a free account to get your certificate.</p><button type="button" class="qgo" id="qlogin">Log in to get my certificate</button> ';
+    qb.innerHTML='<div class="qend"><b>'+sc+' / '+Q.length+'</b><p class="pct">'+p+'%</p><p class="gr"><span class="gbadge '+(pass?'g-ok':'g-no')+'">Grade '+g[1]+'</span> '+g[2]+'</p><p>'+msg+'</p><p class="scale">'+scale+' · below 50% = F</p>'+cert+'<button type="button" class="qgo alt" id="qrestart">Try again with new questions</button></div>';
   };
+  var endScreen=function(){
+    var p=Math.round(sc/Q.length*100);Auth.record(page,p);showEnd();if(p>=60)confetti();
+  };
+  document.addEventListener('sa-auth',function(){
+    if(!qb.querySelector('.qend'))return;
+    if(Auth.user())Auth.record(page,Math.round(sc/Q.length*100));
+    showEnd();
+  });
   var closeCert=function(){var ov=document.getElementById('cert');if(ov)ov.remove();document.body.classList.remove('cert-open')};
+  var fitCert=function(){var w=document.getElementById('cwrap');if(w)w.style.setProperty('--s',Math.min(1,(window.innerWidth-24)/1123))};
+  window.addEventListener('resize',fitCert);
   var openCert=function(){
     var inp=document.getElementById('cname'),name=(inp.value||'').trim();
     if(!name){inp.classList.add('need');inp.focus();return}
-    try{localStorage.setItem('sa-name',name)}catch(e){}
-    var p=Math.round(sc/Q.length*100),g=grade(p),d=new Date();
+    var p=Math.round(sc/Q.length*100),g=grade(p),d=new Date(),dat=Auth.data();
     var ds=d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
     var no='SA-'+lvlCode+'-'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'-'+Math.floor(1000+Math.random()*9000);
+    dat.certs[page]={no:no,date:ds,pct:p};Auth.save(dat);
+    var sp=dat.speak[page],spBox=sp?'<div><b>'+sp.score+'%</b><span>Speaking test</span></div>':'';
     var ov=document.getElementById('cert');
     if(!ov){ov=document.createElement('div');ov.id='cert';document.body.appendChild(ov)}
-    ov.innerHTML='<div class="cert-card" role="dialog" aria-modal="true" aria-label="Certificate of completion"><div class="certificate"><div class="orn" aria-hidden="true">✦ ✦ ✦</div><p class="csmall">Spoken Saudi Arabic</p><h2 class="ct">Certificate of Completion</h2><p class="ca ar" lang="ar">شهادة إتمام</p><p class="csmall">This certifies that</p><p class="cn">'+esc(name)+'</p><p class="csmall">has successfully completed the level</p><p class="cl">'+esc(lvlCode)+' · '+esc(lvlName)+'</p><div class="cm"><div><b>'+sc+' / '+Q.length+'</b><span>Marks</span></div><div><b>'+p+'%</b><span>Score</span></div><div><b>'+g[1]+'</b><span>Grade · '+g[2]+'</span></div></div><div class="cfoot"><div><b>'+ds+'</b><span>Date</span></div><div class="seal" aria-hidden="true">'+esc(lvlCode)+'</div><div><b>'+no+'</b><span>Certificate no.</span></div></div></div><div class="cert-actions"><button type="button" class="qgo" id="cprint">Print or save as PDF</button><button type="button" class="qgo alt" id="cclose">Close</button></div></div>';
-    document.body.classList.add('cert-open');applyFmt(ov);confetti();
+    ov.innerHTML='<div class="cert-card" role="dialog" aria-modal="true" aria-label="Certificate of completion"><div class="cert-wrap" id="cwrap"><div class="certificate a4"><div class="c-top"><div class="orn" aria-hidden="true">✦ ✦ ✦</div><p class="csmall">Spoken Saudi Arabic</p><h2 class="ct">Certificate of Completion</h2><p class="ca ar" lang="ar">شهادة إتمام</p></div><div class="c-mid"><p class="csmall">This certifies that</p><p class="cn">'+esc(name)+'</p><p class="csmall">has successfully completed the level</p><p class="cl">'+esc(lvlCode)+' · '+esc(lvlName)+'</p><div class="cm"><div><b>'+sc+' / '+Q.length+'</b><span>Quiz marks</span></div><div><b>'+p+'%</b><span>Score</span></div><div><b>'+g[1]+'</b><span>Grade · '+g[2]+'</span></div>'+spBox+'</div></div><div class="cfoot"><div><b>'+ds+'</b><span>Date</span></div><div class="seal" aria-hidden="true">'+esc(lvlCode)+'</div><div><b>'+no+'</b><span>Certificate no.</span></div></div></div></div><div class="cert-actions"><button type="button" class="qgo" id="cprint">Print or save as PDF (A4)</button><button type="button" class="qgo alt" id="cclose">Close</button></div></div>';
+    document.body.classList.add('cert-open');fitCert();applyFmt(ov);confetti();
     document.getElementById('cclose').focus();
   };
   document.addEventListener('click',function(e){
@@ -230,7 +470,8 @@ if(qb&&Q){
     var t=e.target;
     if(t.id==='qhear'){say(Q[qi][1]);return}
     if(t.id==='qnext'){qi++;rq();return}
-    if(t.id==='qrestart'){qi=0;sc=0;rq();return}
+    if(t.id==='qrestart'){qi=0;sc=0;Q=pickQ();rq();return}
+    if(t.id==='qlogin'){openAuth('login');return}
     if(t.id==='qcert'){openCert();return}
     if(t.classList.contains('opt')&&!ans){
       ans=true;var q=Q[qi],ok=strip(t.textContent)===strip(q[2]);if(ok)sc++;
