@@ -344,4 +344,8 @@ body.pg-level .row.reveal.in:hover{transition-delay:0ms}
   .certificate.a4{box-shadow:0 8px 24px rgba(0,0,0,.3)}
 }
 
+html{overflow-x:hidden}
+@media (max-width:820px){
+  body.pg-home .hero::before{right:0;width:220px;height:220px}
+}
 
