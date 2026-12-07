@@ -42,7 +42,7 @@ polite:[
 ["إن شاء الله","in sha-LLAH","God willing"],
 ["آسف","AA-sif","Sorry"],
 ["يلا","YAL-la","Let’s go"]]};
-var N=[["١","واحد","WAA-hid"],["٢","اثنين","ith-NEEN"],["٣","ثلاثة","tha-LAA-tha"],["٤","أربعة","AR-ba-a"],["٥","خمسة","KHAM-sa"],["٦","ستة","SIT-ta"],["٧","سبعة","SAB-a"],["٨","ثمانية","tha-MAA-ni-ya"],["٩","تسعة","TIS-a"],["١٠","عشرة","ASH-ra"]];
+var N=[["١","واحد","WAA-hid"],["٢","اثنين","ith-NEEN"],["٣","ثلاثة","tha-LAA-tha"],["٤","أربعة","AR-ba-'a"],["٥","خمسة","KHAM-sa"],["٦","ستة","SIT-ta"],["٧","سبعة","SAB-'a"],["٨","ثمانية","tha-MAA-ni-ya"],["٩","تسعة","TIS-'a"],["١٠","عشرة","'ASH-ra"]];
 
 /* ---- Sound: tap a phrase to hear it ---- */
 function pick(){var vs=speechSynthesis.getVoices();V=vs.find(function(v){return /^ar[-_]SA/i.test(v.lang)})||vs.find(function(v){return /^ar/i.test(v.lang)})||null}
@@ -51,10 +51,14 @@ var vm=document.getElementById('vmsg');
 function note(s){if(vm)vm.textContent=s}
 var MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 var LN={"ا":"ألف","ب":"باء","ت":"تاء","ث":"ثاء","ج":"جيم","ح":"حاء","خ":"خاء","د":"دال","ذ":"ذال","ر":"راء","ز":"زاي","س":"سين","ش":"شين","ص":"صاد","ض":"ضاد","ط":"طاء","ظ":"ظاء","ع":"عين","غ":"غين","ف":"فاء","ق":"قاف","ك":"كاف","ل":"لام","م":"ميم","ن":"نون","ه":"هاء","و":"واو","ي":"ياء"};
+/* say() sends the voice the Arabic WITH vowel marks (harakat) from the WV list,
+   so words like بكرة are read "bukra" and not guessed as "bakra". */
 function say(t){
   t=strip(t);if(LN[t.trim()])t=LN[t.trim()];
   if(!S){note('Your browser cannot play sound.');return}
-  t=t.replace(/الحمد\s?لله/g,MOBILE?'الحمد لله':'الْحَمْدُ لِلَّه').replace(/[\u0660-\u0669]/g,'').replace(/\.\.\./g,'').replace(/\s*\/\s*/g,'. ').trim();
+  t=vocalize(t);
+  if(MOBILE)t=t.replace(/الْحَمْدُ\s?لِلَّه/g,'الحمد لله');
+  t=t.replace(/[\u0660-\u0669]/g,'').replace(/\.\.\./g,'').replace(/\s*\/\s*/g,'. ').trim();
   if(!t)return;
   speechSynthesis.cancel();
   var u=new SpeechSynthesisUtterance(t);u.lang=V?V.lang:'ar-SA';if(V)u.voice=V;u.rate=.8;
@@ -486,4 +490,3 @@ if(qb&&QP){
 }
 initUI();
 })();
-
