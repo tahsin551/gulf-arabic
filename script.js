@@ -1,5 +1,7 @@
 /* Spoken Saudi Arabic: one script for every page */
 (function(){
+/* Word-by-word hover meanings (needs gloss.js in the same folder) */
+(function(){var g=document.createElement('script');g.src='gloss.js';document.body.appendChild(g)})();
 var page=document.body.getAttribute('data-page');
 var S='speechSynthesis' in window,V=null,AR=/[\u0600-\u06FF]/;
 
