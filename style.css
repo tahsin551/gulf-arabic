@@ -349,3 +349,5 @@ html{overflow-x:hidden}
   body.pg-home .hero::before{right:0;width:220px;height:220px}
 }
 
+
+.upd{font-size:.85rem;color:var(--muted);white-space:nowrap}

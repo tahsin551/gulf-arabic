@@ -7,12 +7,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;700&family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<style>.upd{font-size:.85rem;color:var(--muted);white-space:nowrap}</style>
 </head>
 <body class="pg-home" data-page="index">
 <div class="wrap">
   <header>
     <a class="brand" href="#top"><span class="ar" lang="ar">لهجتنا</span>Spoken Saudi Arabic</a>
-    <nav aria-label="Main"><a href="#levels">Levels</a><a href="#method">Method</a><a href="#dialect">Dialects</a></nav>
+    <nav aria-label="Main"><a href="#levels">Levels</a><a href="#method">Method</a><a href="#dialect">Dialects</a><span class="upd" id="upd"></span></nav>
   </header>
 
   <main id="top">
@@ -67,10 +68,28 @@
 
 <footer>
   <a class="btn" href="download.html">⬇ Downloads</a>
-  <p>Spoken Saudi Arabic, levels A1 to C2. Lessons are coming level by level.</p>
+  <p>Spoken Saudi Arabic, levels A1 to C2. Lessons are coming level by level.
+    © 2024–2026 <a href="https://tahsinkarim.tahasin32712.workers.dev/">abdulthedesigner6</a>. All rights reserved.
+  </p>
 </footer>
 </div>
 <script src="script.js"></script>
 <script src="reviews.js"></script>
+<script>
+(function(){
+  // Change this date each time you update the site
+  var LAST_UPDATED = '2026-12-08T12:00:00+06:00';
+  // Automatic alternative: var t = new Date(document.lastModified).getTime();
+  var t = new Date(LAST_UPDATED).getTime();
+  function show(){
+    var h = Math.max(0, Math.floor((Date.now() - t) / 36e5));
+    var txt = h < 1 ? 'less than an hour ago'
+            : h < 48 ? h + ' hour' + (h > 1 ? 's' : '') + ' ago'
+            : Math.floor(h / 24) + ' days ago';
+    document.getElementById('upd').textContent = 'Updated ' + txt;
+  }
+  show(); setInterval(show, 60000);
+})();
+</script>
 </body>
 </html>
