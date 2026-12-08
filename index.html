@@ -7,7 +7,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;700&family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<style>.upd{font-size:.85rem;color:var(--muted);white-space:nowrap}</style>
+<style>
+.upd{font-size:.85rem;color:var(--muted)}
+header,header nav{min-width:0;max-width:100%}
+@media (max-width:640px){
+  header{flex-wrap:wrap}
+  header nav{flex-wrap:wrap;row-gap:.2rem}
+  .upd{flex:0 0 100%;font-size:.8rem}
+}
+</style>
 </head>
 <body class="pg-home" data-page="index">
 <div class="wrap">
@@ -68,9 +76,7 @@
 
 <footer>
   <a class="btn" href="download.html">⬇ Downloads</a>
-  <p>Spoken Saudi Arabic, levels A1 to C2. Lessons are coming level by level.
-    © 2024–2026 <a href="https://tahsinkarim.tahasin32712.workers.dev/">abdulthedesigner6</a>. All rights reserved.
-  </p>
+  <p>Spoken Saudi Arabic, levels A1 to C2. Lessons are coming level by level.</p>
 </footer>
 </div>
 <script src="script.js"></script>
@@ -83,7 +89,7 @@
   var t = new Date(LAST_UPDATED).getTime();
   function show(){
     var h = Math.max(0, Math.floor((Date.now() - t) / 36e5));
-    var txt = h < 1 ? 'less than an hour ago'
+    var txt = h < 1 ? 'less than 1 hour ago'
             : h < 48 ? h + ' hour' + (h > 1 ? 's' : '') + ' ago'
             : Math.floor(h / 24) + ' days ago';
     document.getElementById('upd').textContent = 'Updated ' + txt;
