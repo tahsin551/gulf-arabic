@@ -1,0 +1,12 @@
+{
+  "name": "your-site-name",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",          // the folder that holds index.html, script.js, etc.
+    "binding": "ASSETS"
+  },
+  "kv_namespaces": [
+    { "binding": "DATA", "id": "8d14fb0a8f224de49976369e41e4b0f1" }
+  ]
+}

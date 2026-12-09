@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Verify a certificate | Spoken Saudi Arabic</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.vbox{max-width:36rem;margin:2rem auto;padding:1.5rem;border-radius:1rem;border:1px solid var(--line,#ccc);background:var(--glass-strong,rgba(255,255,255,.7))}
+.vbox h1{margin:0 0 .5rem;font-size:1.6rem}
+.vstat{display:inline-block;font-weight:700;padding:.3rem .8rem;border-radius:2rem;margin:.4rem 0 1rem}
+.vok{background:#d8f3e8;color:#0b5e44}
+.vwarn{background:#fff1cc;color:#7a5200}
+.vbad{background:#fbdcdc;color:#9a1c1c}
+.vbox dl{display:grid;grid-template-columns:auto 1fr;gap:.4rem 1rem;margin:0}
+.vbox dt{color:var(--muted,#666)}
+.vbox dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.vnote{color:var(--muted,#666);font-size:.92rem;margin-top:1rem}
+</style>
+</head>
+<body class="pg-level" data-page="verify">
+<div class="wrap">
+  <header><a href="index.html">&larr; Back to home</a></header>
+  <div class="vbox" id="v" aria-live="polite"><h1>Verify a certificate</h1><p>Checking…</p></div>
+  <footer><p class="copy">&copy; 2024&ndash;2026 abdulthedesigner6. All rights reserved.</p></footer>
+</div>
+<script>
+(function(){
+  var box = document.getElementById('v');
+  var id = (new URLSearchParams(location.search).get('id') || '').trim();
+
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+  function show(cls, label, o, note){
+    var rows = o ? '<dl>'+
+      '<dt>Name</dt><dd>'+esc(o.n)+'</dd>'+
+      '<dt>Level</dt><dd>'+esc(o.c)+'</dd>'+
+      '<dt>Score</dt><dd>'+esc(o.p)+'% · Grade '+esc(o.g)+'</dd>'+
+      (o.s!=null?'<dt>Speaking</dt><dd>'+esc(o.s)+'%</dd>':'')+
+      '<dt>Date</dt><dd>'+esc(o.d)+'</dd>'+
+      '<dt>Certificate no.</dt><dd>'+esc(id)+'</dd></dl>' : '';
+    box.innerHTML = '<h1>Verify a certificate</h1><span class="vstat '+cls+'">'+label+'</span>'+rows+'<p class="vnote">'+note+'</p>';
+  }
+
+  if(!id){ show('vbad','No certificate number',null,'Scan the QR code on a certificate to open this page.'); return; }
+
+  fetch('/api/certs/' + encodeURIComponent(id), {cache:'no-store'})
+    .then(function(r){
+      if(r.status===404) return null;
+      if(!r.ok) throw new Error('bad');
+      return r.json();
+    })
+    .then(function(o){
+      if(!o) show('vbad','Not found',null,'No certificate with this number is in our register. It may be fake or mistyped.');
+      else show('vok','Valid certificate',o,'This certificate is in the Spoken Saudi Arabic register.');
+    })
+    .catch(function(){ show('vbad','Could not reach the register',null,'Check your internet and try again.'); });
+})();
+</script>
+</body>
+</html>

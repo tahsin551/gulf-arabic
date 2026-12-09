@@ -53,12 +53,17 @@ var vm=document.getElementById('vmsg');
 function note(s){if(vm)vm.textContent=s}
 var MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 var LN={"ا":"ألف","ب":"باء","ت":"تاء","ث":"ثاء","ج":"جيم","ح":"حاء","خ":"خاء","د":"دال","ذ":"ذال","ر":"راء","ز":"زاي","س":"سين","ش":"شين","ص":"صاد","ض":"ضاد","ط":"طاء","ظ":"ظاء","ع":"عين","غ":"غين","ف":"فاء","ق":"قاف","ك":"كاف","ل":"لام","م":"ميم","ن":"نون","ه":"هاء","و":"واو","ي":"ياء"};
+/* Letters that voices read badly: say this text instead of the letter name */
+var LSAY={"ه":"هَا"};
 /* say() sends the voice the Arabic WITH vowel marks (harakat) from the WV list,
    so words like بكرة are read "bukra" and not guessed as "bakra". */
 function say(t){
-  t=strip(t);if(LN[t.trim()])t=LN[t.trim()];
+  var spoken=null;
+  t=strip(t);
+  var k=t.replace(/[\s\u0640]/g,'');   /* ignore spaces and tatweel (ـ) */
+  if(LN[k]){spoken=LSAY[k]||null;t=LN[k]}
   if(!S){note('Your browser cannot play sound.');return}
-  t=vocalize(t);
+  t=spoken||vocalize(t);
   if(MOBILE)t=t.replace(/الْحَمْدُ\s?لِلَّه/g,'الحمد لله');
   t=t.replace(/[\u0660-\u0669]/g,'').replace(/\.\.\./g,'').replace(/\s*\/\s*/g,'. ').trim();
   if(!t)return;
@@ -446,18 +451,44 @@ if(qb&&QP){
   var closeCert=function(){var ov=document.getElementById('cert');if(ov)ov.remove();document.body.classList.remove('cert-open')};
   var fitCert=function(){var w=document.getElementById('cwrap');if(w)w.style.setProperty('--s',Math.min(1,(window.innerWidth-24)/1123))};
   window.addEventListener('resize',fitCert);
+
+  /* ---- Certificate QR code + register ---- */
+  var CERT_API='/api/certs/'; /* register kept by your Cloudflare Worker (see worker.js) */
+  var QRSRC='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+  var loadQR=function(cb){
+    if(window.qrcode)return cb();
+    var s=document.createElement('script');s.src=QRSRC;s.onload=cb;s.onerror=function(){cb()};document.head.appendChild(s);
+  };
+  var certId=function(code,d){
+    var a=new Uint8Array(4),r='',i;
+    try{crypto.getRandomValues(a)}catch(e){for(i=0;i<4;i++)a[i]=Math.floor(Math.random()*256)}
+    for(i=0;i<4;i++)r+=('0'+a[i].toString(16)).slice(-2);
+    return 'SA-'+code+'-'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'-'+r.toUpperCase();
+  };
   var openCert=function(){
     var inp=document.getElementById('cname'),name=(inp.value||'').trim();
     if(!name){inp.classList.add('need');inp.focus();return}
     var p=Math.round(sc/Q.length*100),g=grade(p),d=new Date(),dat=Auth.data();
     var ds=d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
-    var no='SA-'+lvlCode+'-'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'-'+Math.floor(1000+Math.random()*9000);
+    var no=certId(lvlCode,d);
     dat.certs[page]={no:no,date:ds,pct:p};Auth.save(dat);
     var sp=dat.speak[page],spBox=sp?'<div><b>'+sp.score+'%</b><span>Speaking test</span></div>':'';
+    /* record that goes in the register and in the QR link */
+    var rec={n:name,c:lvlCode+' · '+lvlName,p:p,g:g[1],d:ds};if(sp)rec.s=sp.score;
+    var vurl=new URL('verify.html',location.href);
+    vurl.search='?id='+encodeURIComponent(no);
+    fetch(CERT_API+encodeURIComponent(no),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)}).catch(function(){});
+    if(!document.getElementById('cqrcss')){var st=document.createElement('style');st.id='cqrcss';st.textContent='.cqrbox{display:flex;flex-direction:column;align-items:center;gap:.2rem;font-size:.7rem}#cqr{background:#fff;padding:4px;line-height:0}#cqr svg{display:block;width:84px;height:84px}';document.head.appendChild(st)}
     var ov=document.getElementById('cert');
     if(!ov){ov=document.createElement('div');ov.id='cert';document.body.appendChild(ov)}
-    ov.innerHTML='<div class="cert-card" role="dialog" aria-modal="true" aria-label="Certificate of completion"><div class="cert-wrap" id="cwrap"><div class="certificate a4"><div class="c-top"><div class="orn" aria-hidden="true">✦ ✦ ✦</div><p class="csmall">Spoken Saudi Arabic</p><h2 class="ct">Certificate of Completion</h2><p class="ca ar" lang="ar">شهادة إتمام</p></div><div class="c-mid"><p class="csmall">This certifies that</p><p class="cn">'+esc(name)+'</p><p class="csmall">has successfully completed the level</p><p class="cl">'+esc(lvlCode)+' · '+esc(lvlName)+'</p><div class="cm"><div><b>'+sc+' / '+Q.length+'</b><span>Quiz marks</span></div><div><b>'+p+'%</b><span>Score</span></div><div><b>'+g[1]+'</b><span>Grade · '+g[2]+'</span></div>'+spBox+'</div></div><div class="cfoot"><div><b>'+ds+'</b><span>Date</span></div><div class="seal" aria-hidden="true">'+esc(lvlCode)+'</div><div><b>'+no+'</b><span>Certificate no.</span></div></div></div></div><div class="cert-actions"><button type="button" class="qgo" id="cprint">Print or save as PDF (A4)</button><button type="button" class="qgo alt" id="cclose">Close</button></div></div>';
+    ov.innerHTML='<div class="cert-card" role="dialog" aria-modal="true" aria-label="Certificate of completion"><div class="cert-wrap" id="cwrap"><div class="certificate a4"><div class="c-top"><div class="orn" aria-hidden="true">✦ ✦ ✦</div><p class="csmall">Spoken Saudi Arabic</p><h2 class="ct">Certificate of Completion</h2><p class="ca ar" lang="ar">شهادة إتمام</p></div><div class="c-mid"><p class="csmall">This certifies that</p><p class="cn">'+esc(name)+'</p><p class="csmall">has successfully completed the level</p><p class="cl">'+esc(lvlCode)+' · '+esc(lvlName)+'</p><div class="cm"><div><b>'+sc+' / '+Q.length+'</b><span>Quiz marks</span></div><div><b>'+p+'%</b><span>Score</span></div><div><b>'+g[1]+'</b><span>Grade · '+g[2]+'</span></div>'+spBox+'</div></div><div class="cfoot"><div><b>'+ds+'</b><span>Date</span></div><div class="seal" aria-hidden="true">'+esc(lvlCode)+'</div><div><b>'+no+'</b><span>Certificate no.</span></div><div class="cqrbox"><div id="cqr"></div><span>Scan to verify</span></div></div></div></div><div class="cert-actions"><button type="button" class="qgo" id="cprint">Print or save as PDF (A4)</button><button type="button" class="qgo alt" id="cclose">Close</button></div></div>';
     document.body.classList.add('cert-open');fitCert();applyFmt(ov);confetti();
+    loadQR(function(){
+      var h=document.getElementById('cqr');if(!h)return;
+      if(!window.qrcode){h.parentNode.style.display='none';return}
+      var qr=qrcode(0,'M');qr.addData(vurl.href);qr.make();
+      h.innerHTML=qr.createSvgTag({cellSize:3,margin:0,scalable:true});
+    });
     document.getElementById('cclose').focus();
   };
   document.addEventListener('click',function(e){

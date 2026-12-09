@@ -1,7 +1,8 @@
-/* Spoken Saudi Arabic: star reviews for the home page. Saved only in this browser. */
+/* Spoken Saudi Arabic: star reviews for the home page. Shared through Firebase Realtime Database. */
 (function(){
 var main=document.querySelector('body.pg-home main');if(!main)return;
 var KEY='sa-reviews',rating=0;
+var API='/api/reviews'; // served by your Cloudflare Worker (see worker.js)
 
 var css=document.createElement('style');
 css.textContent=
@@ -54,8 +55,21 @@ var HINT=['Tap a star','Poor','Fair','Good','Very good','Excellent'];
 var starsEl=document.getElementById('rvstars'),hint=document.getElementById('rvhint'),err=document.getElementById('rverr');
 function stars(n){return '★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n)}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
-function save(a){try{localStorage.setItem(KEY,JSON.stringify(a.slice(-100)));return true}catch(e){return false}}
+function mask(m){var p=m.split('@');return p[0].slice(0,2)+'***@'+p[1]}
+
+function loadLocal(){try{var v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+function saveLocal(a){try{localStorage.setItem(KEY,JSON.stringify(a.slice(-100)));return true}catch(e){return false}}
+
+function getAll(){
+  return fetch(API,{cache:'no-store'})
+    .then(function(r){if(!r.ok)throw new Error('load failed');return r.json()})
+    .then(function(a){return Array.isArray(a)?a:[]})
+    .catch(function(){return loadLocal()});
+}
+function postReview(rev){
+  return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rev)})
+    .then(function(r){if(!r.ok)throw new Error('save failed')});
+}
 
 for(var i=1;i<=5;i++){
   var b=document.createElement('button');b.type='button';b.dataset.v=i;b.textContent='★';
@@ -70,8 +84,8 @@ starsEl.addEventListener('click',function(e){var b=e.target.closest('button');if
 starsEl.addEventListener('mouseover',function(e){var b=e.target.closest('button');if(b)paint(+b.dataset.v)});
 starsEl.addEventListener('mouseleave',function(){paint(rating)});
 
-function render(){
-  var a=load(),sum=document.getElementById('rvsum'),list=document.getElementById('rvlist');
+function render(a){
+  var sum=document.getElementById('rvsum'),list=document.getElementById('rvlist');
   if(!a.length){sum.innerHTML='<span class="rv-empty">No reviews yet. Be the first.</span>';list.innerHTML='';return}
   var avg=a.reduce(function(t,r){return t+r.r},0)/a.length;
   sum.innerHTML='<b>'+avg.toFixed(1)+'</b><span class="s" aria-hidden="true">'+stars(Math.round(avg))+'</span><span>'+a.length+' review'+(a.length>1?'s':'')+'</span>';
@@ -89,14 +103,13 @@ document.getElementById('rvform').addEventListener('submit',function(e){
   if(!rating){err.textContent='Please choose a star rating.';return}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)){err.textContent='Please type a valid email address.';return}
   if(text.length<3){err.textContent='Please write a few words of feedback.';return}
-  var a=load();
-  a.push({r:rating,e:mail,t:text,d:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})});
-  if(!save(a)){err.textContent='Your browser could not save the review.';return}
-  rating=0;paint(0);document.getElementById('rvtext').value='';
-  err.style.color='var(--green)';err.textContent='Thank you! Your review is added.';
-  setTimeout(function(){err.textContent='';err.style.color=''},3500);
-  render();
+  var rev={r:rating,e:mask(mail),t:text,d:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+  postReview(rev).then(function(){
+    rating=0;paint(0);document.getElementById('rvtext').value='';
+    err.style.color='var(--green)';err.textContent='Thank you! Your review is added.';
+    setTimeout(function(){err.textContent='';err.style.color=''},3500);
+    getAll().then(render);
+  }).catch(function(){err.textContent='Your review could not be saved. Try again.'});
 });
-paint(0);render();
+paint(0);getAll().then(render);
 })();
-
