@@ -453,6 +453,7 @@ if(qb&&QP){
   window.addEventListener('resize',fitCert);
 
   /* ---- Certificate QR code + register ---- */
+  var SITE_URL='https://gulf-arabic.tahasin32712.workers.dev/'; /* your public site address, e.g. 'https://your-site.workers.dev/'. Needed so the QR works when you test on localhost */
   var CERT_API='/api/certs/'; /* register kept by your Cloudflare Worker (see worker.js) */
   var QRSRC='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
   var loadQR=function(cb){
@@ -475,7 +476,7 @@ if(qb&&QP){
     var sp=dat.speak[page],spBox=sp?'<div><b>'+sp.score+'%</b><span>Speaking test</span></div>':'';
     /* record that goes in the register and in the QR link */
     var rec={n:name,c:lvlCode+' · '+lvlName,p:p,g:g[1],d:ds};if(sp)rec.s=sp.score;
-    var vurl=new URL('verify.html',location.href);
+    var vurl=new URL('verify.html',SITE_URL||location.href);
     vurl.search='?id='+encodeURIComponent(no);
     fetch(CERT_API+encodeURIComponent(no),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)}).catch(function(){});
     if(!document.getElementById('cqrcss')){var st=document.createElement('style');st.id='cqrcss';st.textContent='.cqrbox{display:flex;flex-direction:column;align-items:center;gap:.2rem;font-size:.7rem}#cqr{background:#fff;padding:4px;line-height:0}#cqr svg{display:block;width:84px;height:84px}';document.head.appendChild(st)}
