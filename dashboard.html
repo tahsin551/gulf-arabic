@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My dashboard | Spoken Saudi Arabic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;700&family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+/* ===== Dashboard page (everything for this page is in this file) ===== */
+.dash{display:grid;gap:1.25rem;margin:1rem 0 2rem}
+.dcard{background:var(--glass,rgba(255,255,255,.55));-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border:1px solid var(--glass-line,rgba(255,255,255,.7));border-radius:1.1rem;box-shadow:var(--glass-shadow,0 8px 32px rgba(15,70,60,.13));padding:1.25rem 1.4rem;animation:dUp .6s calc(var(--i,0)*70ms) both}
+.dash h1{margin:0;font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.15}
+.dash h2{margin:0 0 .9rem;font-size:1.3rem}
+.dash h3{margin:0;font-size:1.1rem}
+.dnote{color:var(--muted);font-size:.95rem;margin:.15rem 0}
+@keyframes dUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes dPop{0%{opacity:0;transform:scale(.85)}70%{transform:scale(1.04)}100%{opacity:1;transform:none}}
+@keyframes dDraw{to{stroke-dashoffset:0}}
+
+.dprofile{display:grid;grid-template-columns:auto 1fr auto;gap:1.5rem;align-items:center}
+.dprofile.drag{outline:3px dashed var(--saffron);outline-offset:4px}
+.dav{position:relative;width:128px;height:128px;border-radius:50%;background:linear-gradient(135deg,var(--green),#3b82f6);display:flex;align-items:center;justify-content:center;color:#fff;font-size:3.2rem;font-weight:700;overflow:hidden;box-shadow:0 0 0 4px var(--glass-strong,rgba(255,255,255,.75)),0 10px 28px rgba(0,0,0,.22);animation:dPop .7s both;cursor:pointer;border:0;padding:0}
+.dav img{width:100%;height:100%;object-fit:cover;display:block}
+.dav::after{content:"📷 Change";position:absolute;inset:auto 0 0 0;background:rgba(0,0,0,.55);color:#fff;font-size:.78rem;font-weight:500;padding:.3rem 0;text-align:center;transform:translateY(100%);transition:transform .25s}
+.dav:hover::after,.dav:focus-visible::after{transform:none}
+.dbtns{display:flex;gap:.5rem;flex-wrap:wrap;margin:.7rem 0 .2rem}
+.dbtn{display:inline-block;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;background:var(--green);color:var(--bg);border:2px solid var(--green);border-radius:.6rem;padding:.5rem .95rem;transition:transform .15s,filter .2s}
+.dbtn:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.dbtn:active{transform:scale(.97)}
+.dbtn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.dmsg{min-height:1.3rem;margin:.2rem 0 0;font-size:.92rem;color:var(--muted)}
+.dmsg.bad{color:#c0392b;font-weight:700}
+
+.ring .rp{transition:stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1)}
+.ring text{font:700 1rem var(--la);fill:var(--ink)}
+.dring{text-align:center;color:var(--muted);font-size:.85rem}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+.stat b{display:block;font-size:2rem;line-height:1.1;color:var(--green)}
+.stat span{color:var(--muted);font-size:.92rem}
+.next{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.next p{margin:0;font-weight:700}
+
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:1rem}
+.lhead{display:grid;grid-template-columns:auto 1fr auto;gap:.8rem;align-items:center;margin-bottom:.7rem}
+.lcode{font:700 2.2rem/1 var(--la)}
+.lrow{display:flex;justify-content:space-between;gap:1rem;font-size:.95rem;margin-top:.55rem}
+.lrow span:last-child{font-weight:700}
+.dbar{position:relative;height:8px;background:var(--line);border-radius:6px;margin-top:.3rem;overflow:visible}
+.dbar i{display:block;height:100%;width:0;border-radius:6px;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+.go .dbar i{width:var(--w)}
+.dbar b{position:absolute;top:-3px;left:60%;width:2px;height:14px;background:var(--muted);opacity:.6}
+.lacts{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.9rem}
+.lacts .dbtn{padding:.35rem .75rem;font-size:.88rem}
+
+.certs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem}
+.ccard{border:3px double #b87a00;border-radius:.8rem;background:#fffdf6;color:#1d2b24;padding:1rem;text-align:center;animation:dPop .6s calc(var(--i,0)*90ms) both;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.ccard .cc-t{font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#0f6b5c;font-size:.95rem;margin:0}
+.ccard .cc-l{font-weight:700;font-size:1.15rem;margin:.35rem 0 0}
+.ccard .cc-n{font-size:1.4rem;font-weight:700;margin:.3rem 0;border-bottom:2px solid #b87a00;display:inline-block;padding:0 .8rem}
+.ccard .cc-m,.ccard .cc-d{font-size:.88rem;color:#51635a;margin:.2rem 0}
+.ccard .cc-b{display:flex;gap:.4rem;justify-content:center;flex-wrap:wrap;margin-top:.7rem}
+.ccard .dbtn{padding:.3rem .65rem;font-size:.82rem}
+.ccard .dbtn.ghost{color:#1d2b24;border-color:#c9d3cc}
+.empty{text-align:center;padding:1.2rem 0}
+.empty .big{font-size:2.6rem;display:block;animation:dPop .7s both}
+
+.chart{width:100%;height:auto;display:block}
+.chart .ln{fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:dDraw 1.6s .3s forwards}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .ps{stroke:#d99a1d;stroke-width:1.5;stroke-dasharray:5 4}
+.chart text{font:12px var(--la);fill:var(--muted)}
+.chart circle{fill:var(--green);stroke:var(--bg);stroke-width:2}
+.hist{list-style:none;margin:.8rem 0 0;padding:0}
+.hist li{display:flex;justify-content:space-between;gap:1rem;padding:.4rem 0;border-bottom:1px solid var(--line);font-size:.95rem}
+.hist li span:last-child{font-weight:700}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:1rem}
+.cta{text-align:center;padding:2rem 1rem}
+.cta .big{font-size:3rem;display:block;animation:dPop .7s both}
+
+/* certificate viewer (A4 landscape) */
+#dcert{position:fixed;inset:0;background:rgba(5,15,12,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;align-items:flex-start;justify-content:center;padding:1rem;z-index:60;overflow:auto}
+.dc-wrap{width:calc(1123px*var(--s,1));height:calc(794px*var(--s,1));margin:0 auto}
+.dc-sheet{page:dcert;width:1123px;height:794px;transform:scale(var(--s,1));transform-origin:top left;box-sizing:border-box;padding:44px 72px;border:12px double #b87a00;background:#fffdf6;color:#1d2b24;font-family:var(--la);text-align:center;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.dc-sheet p{margin:4px 0}
+.dc-sheet .orn{color:#b87a00;letter-spacing:.5em;font-size:20px}
+.dc-sheet .sm{color:#51635a;font-size:19px}
+.dc-sheet .ct{font-size:54px;line-height:1.1;margin:6px 0;color:#0f6b5c;letter-spacing:.04em;text-transform:uppercase}
+.dc-sheet .ca{font-family:var(--ar);font-size:42px;color:#b87a00;direction:rtl;line-height:1.5}
+.dc-sheet .cn{font-size:62px;font-weight:700;display:inline-block;border-bottom:3px solid #b87a00;padding:0 40px;margin:8px 0;line-height:1.25}
+.dc-sheet .cl{font-size:34px;font-weight:700;color:#0f6b5c}
+.dc-sheet .cm{display:flex;justify-content:center;gap:24px;margin-top:18px}
+.dc-sheet .cm>div{min-width:150px;border:2px solid #0f6b5c;border-radius:10px;padding:8px 18px}
+.dc-sheet .cm b{display:block;font-size:30px;color:#0f6b5c}
+.dc-sheet span{font-size:15px;color:#51635a}
+.dc-sheet .cf{display:flex;justify-content:space-between;align-items:center}
+.dc-sheet .cf b{display:block;font-size:18px}
+.dc-sheet .seal{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f7d37a,#b87a00);color:#fff!important;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:28px!important;box-shadow:0 0 0 5px #fffdf6,0 0 0 8px #b87a00}
+.dc-sheet .qr{display:flex;flex-direction:column;align-items:center;gap:2px}
+.dc-sheet .qr div{background:#fff;padding:4px;line-height:0}
+.dc-sheet .qr svg{display:block;width:84px;height:84px}
+.dc-act{display:flex;gap:.7rem;justify-content:center;margin:1rem 0;flex-wrap:wrap}
+body.dcert-open{overflow:hidden}
+
+body.pg-dash .dbtn{color:var(--bg)}
+body.pg-dash .dbtn.ghost{color:var(--ink)}
+body.pg-dash .ccard .dbtn.ghost{color:#1d2b24;border-color:#c9d3cc}
+.two>div,.dprofile>div{min-width:0}
+@media (max-width:760px){
+  .dprofile{grid-template-columns:1fr;justify-items:center;text-align:center}
+  .dbtns{justify-content:center}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .two{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .dcard,.dav,.ccard,.empty .big,.cta .big{animation:none!important}
+  .ring .rp,.dbar i{transition:none!important}
+  .chart .ln{animation:none!important;stroke-dashoffset:0}
+}
+@page dcert{size:297mm 210mm;margin:0}
+@media print{
+  body.dcert-open>*:not(#dcert){display:none!important}
+  body.dcert-open::before{display:none}
+  html,body{margin:0!important;padding:0!important;background:#fff!important}
+  :root{padding:0!important}
+  body.dcert-open #dcert{position:static;display:block;background:none;padding:0;overflow:visible;-webkit-backdrop-filter:none;backdrop-filter:none}
+  body.dcert-open .dc-act{display:none}
+  body.dcert-open .dc-wrap{width:1123px;height:794px;margin:0;--s:1!important}
+  body.dcert-open .dc-sheet{transform:none;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body class="pg-home pg-dash" data-page="dashboard">
+<div class="wrap">
+  <header>
+    <a class="brand" href="index.html"><span class="ar" lang="ar">لهجتنا</span>Spoken Saudi Arabic</a>
+    <nav aria-label="Main"><a href="index.html">Home</a><a href="index.html#levels">Levels</a><a href="dashboard.html" aria-current="page">Dashboard</a></nav>
+  </header>
+
+  <main class="dash" id="dash"></main>
+
+  <footer>
+    <a class="btn" href="download.html">⬇ Downloads</a>
+    <p>Spoken Saudi Arabic, levels A1 to C2.</p>
+  </footer>
+</div>
+
+<script src="script.js"></script>
+<script>
+(function(){
+var LV=[['a1','A1','First words','#0f6b5c'],['a2','A2','Daily life','#0e8a8a'],['b1','B1','Real conversations','#3b82f6'],['b2','B2','Confident talk','#6366f1'],['c1','C1','Natural speech','#d99a1d'],['c2','C2','Like a local','#e5484d']];
+var GR=[[90,'A+','Excellent'],[80,'A','Very good'],[70,'B','Good'],[60,'C','Pass'],[50,'D','Needs more practice'],[0,'F','Not passed']];
+var QN=30,PASS=60;
+var main=document.getElementById('dash'),remote=null;
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
+function jget(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function me(){var u=jget('sa-me',null);return u&&u.email?u:null}
+function grade(p){for(var i=0;i<GR.length;i++)if(p>=GR[i][0])return GR[i]}
+function norm(d){d=d||{};d.best=d.best||{};d.hist=d.hist||[];d.seen=d.seen||{};d.speak=d.speak||{};d.certs=d.certs||{};return d}
+function merge(a,b){
+  var o=norm({}),k,seenT={};
+  [a,b].forEach(function(d){
+    if(!d)return;d=norm(d);
+    for(k in d.best)o.best[k]=Math.max(o.best[k]||0,d.best[k]);
+    d.hist.forEach(function(h){if(h&&!seenT[h.t+'|'+h.page]){seenT[h.t+'|'+h.page]=1;o.hist.push(h)}});
+    for(k in d.speak)if(!o.speak[k]||d.speak[k].score>o.speak[k].score)o.speak[k]=d.speak[k];
+    for(k in d.certs)if(!o.certs[k])o.certs[k]=d.certs[k];
+  });
+  o.hist.sort(function(x,y){return (x.t||0)-(y.t||0)});
+  return o;
+}
+function view(){
+  var u=me(),d=norm(jget('sa-data:'+(u?u.email:'guest'),null));
+  return remote&&u?merge(d,remote):d;
+}
+function stats(d,k){
+  var q=d.best[k],s=d.speak[k],c=d.certs[k];
+  q=q==null?null:q;var sp=s?s.score:null;
+  var done=(q!=null&&q>=PASS?1:0)+(sp!=null&&sp>=PASS?1:0)+(c?1:0);
+  var hs=d.hist.filter(function(h){return h.page===k});
+  return {q:q,s:sp,c:c,done:done,pct:Math.round(done/3*100),att:hs.length,last:hs.length?hs[hs.length-1]:null};
+}
+function fdate(t){return new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
+function avatar(u){try{return u?localStorage.getItem('sa-avatar:'+u.email):null}catch(e){return null}}
+
+/* ---------- little pieces ---------- */
+function ring(p,size,sw,col){
+  var r=(size-sw)/2,c=2*Math.PI*r,m=size/2;
+  return '<svg class="ring" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="'+p+'% complete">'+
+    '<circle cx="'+m+'" cy="'+m+'" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="'+sw+'"/>'+
+    '<circle class="rp" cx="'+m+'" cy="'+m+'" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="'+sw+'" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+c+'" data-to="'+(c*(1-p/100))+'" transform="rotate(-90 '+m+' '+m+')"/>'+
+    '<text x="'+m+'" y="'+(m+5)+'" text-anchor="middle">'+p+'%</text></svg>';
+}
+function bar(v,col){return '<div class="dbar"><i style="--w:'+(v||0)+'%;background:'+col+'"></i><b title="Pass mark 60%"></b></div>'}
+
+function chart(h){
+  var pts=h.slice(-30);
+  if(pts.length<2)return '<p class="dnote">Take at least two quizzes to see your chart.</p>';
+  var W=600,H=210,pl=34,pr=12,pt=12,pb=26;
+  var x=function(i){return pl+(W-pl-pr)*i/(pts.length-1)},y=function(v){return pt+(H-pt-pb)*(1-v/100)};
+  var g='';[0,25,50,75,100].forEach(function(v){g+='<line class="gl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(pl-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>'});
+  g+='<line class="ps" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(PASS)+'" y2="'+y(PASS)+'"/><text x="'+(W-pr)+'" y="'+(y(PASS)-5)+'" text-anchor="end">pass 60%</text>';
+  var path='',dots='';
+  pts.forEach(function(p,i){
+    path+=(i?'L':'M')+x(i).toFixed(1)+' '+y(p.pct).toFixed(1)+' ';
+    var l=LV.filter(function(v){return v[0]===p.page})[0];
+    dots+='<circle cx="'+x(i).toFixed(1)+'" cy="'+y(p.pct).toFixed(1)+'" r="4.5"><title>'+(l?l[1]:'')+' · '+p.pct+'% · '+fdate(p.t)+'</title></circle>';
+  });
+  return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Quiz scores over time">'+g+'<path class="ln" pathLength="1" d="'+path+'"/>'+dots+'</svg>';
+}
+
+/* ---------- main page ---------- */
+function render(quiet){
+  var u=me(),d=view(),i=0,html='';
+  var st=LV.map(function(l){return stats(d,l[0])});
+  var overall=Math.round(st.reduce(function(a,s){return a+s.pct},0)/LV.length);
+  var passed=st.filter(function(s){return s.q!=null&&s.q>=PASS}).length;
+  var certs=LV.filter(function(l){return d.certs[l[0]]});
+  var bestQ=0;LV.forEach(function(l){if((d.best[l[0]]||0)>bestQ)bestQ=d.best[l[0]]});
+  var av=avatar(u);
+
+  /* profile */
+  if(u){
+    html+='<section class="dcard dprofile" id="dprof" style="--i:'+(i++)+'"><button type="button" class="dav" id="dpick" aria-label="Change profile photo">'+(av?'<img alt="Your profile photo" src="'+av+'">':'<span>'+esc(u.name.charAt(0).toUpperCase())+'</span>')+'</button>'+
+      '<div><h1>'+esc(u.name)+'</h1><p class="dnote">'+esc(u.email)+'</p><div class="dbtns"><button type="button" class="dbtn" id="dpick2">📷 '+(av?'Change photo':'Add profile photo')+'</button>'+(av?'<button type="button" class="dbtn ghost" id="drem">Remove photo</button>':'')+'</div><input type="file" id="dfile" accept="image/*" hidden><p class="dmsg" id="dmsg" role="status">You can also drag a picture onto this card.</p></div>'+
+      '<div class="dring">'+ring(overall,110,10,'var(--green)')+'<div>Overall progress</div></div></section>';
+  }else{
+    html+='<section class="dcard dprofile" style="--i:'+(i++)+'"><div class="dav" style="cursor:default"><span>☺</span></div><div><h1>Your dashboard</h1><p class="dnote">You are using the site as a guest. Log in to save progress on any device, add a profile photo and earn certificates.</p><div class="dbtns"><button type="button" class="dbtn" id="dlogin">Log in or create an account</button></div></div><div class="dring">'+ring(overall,110,10,'var(--green)')+'<div>Overall progress</div></div></section>';
+  }
+
+  /* stats */
+  html+='<section class="dcard stats" style="--i:'+(i++)+'">'+
+    '<div class="stat"><b data-count="'+passed+'">0</b><span>of 6 levels passed</span></div>'+
+    '<div class="stat"><b data-count="'+certs.length+'">0</b><span>certificates earned</span></div>'+
+    '<div class="stat"><b data-count="'+bestQ+'" data-suf="%">0</b><span>best quiz score</span></div>'+
+    '<div class="stat"><b data-count="'+d.hist.length+'">0</b><span>quiz attempts</span></div></section>';
+
+  /* next step */
+  var nx=null;
+  for(var n=0;n<LV.length;n++){
+    var s=st[n],l=LV[n];
+    if(s.done<3){
+      if(s.q==null||s.q<PASS)nx=[l,'Take the '+l[1]+' quiz and score '+PASS+'% or more.','#quiz','Start the quiz'];
+      else if(s.s==null||s.s<PASS)nx=[l,'Try the '+l[1]+' speaking test.','#speak','Start speaking'];
+      else nx=[l,'Get your '+l[1]+' certificate.','#quiz','Open the quiz'];
+      break;
+    }
+  }
+  html+='<section class="dcard next" style="--i:'+(i++)+'">'+(nx?'<div><p class="dnote">Your next step</p><p>'+esc(nx[0][1]+' · '+nx[0][2])+': '+esc(nx[1])+'</p></div><a class="dbtn" href="'+nx[0][0]+'.html'+nx[2]+'">'+nx[3]+'</a>':'<div><p>🎉 You finished every level. Well done!</p></div>')+'</section>';
+
+  /* levels */
+  html+='<section class="dcard" style="--i:'+(i++)+'"><h2>Progress by level</h2><div class="levels">';
+  LV.forEach(function(l,k){
+    var s=st[k];
+    html+='<article class="dcard" style="--i:'+(k+1)+';padding:1rem 1.1rem;box-shadow:none"><div class="lhead"><span class="lcode" style="color:'+l[3]+'">'+l[1]+'</span><div><h3>'+l[2]+'</h3><p class="dnote">'+s.att+' attempt'+(s.att===1?'':'s')+(s.last?' · last '+fdate(s.last.t):'')+'</p></div>'+ring(s.pct,60,7,l[3])+'</div>'+
+      '<div class="lrow"><span>Quiz best</span><span>'+(s.q==null?'Not taken':s.q+'% · '+grade(s.q)[1])+'</span></div>'+bar(s.q,l[3])+
+      '<div class="lrow"><span>Speaking best</span><span>'+(s.s==null?'Not taken':s.s+'%')+'</span></div>'+bar(s.s,l[3])+
+      '<div class="lrow"><span>Certificate</span><span>'+(s.c?'✓ '+esc(s.c.date):'Not yet')+'</span></div>'+
+      '<div class="lacts"><a class="dbtn" href="'+l[0]+'.html">Open level</a><a class="dbtn ghost" href="'+l[0]+'.html#quiz">Quiz</a><a class="dbtn ghost" href="'+l[0]+'.html#speak">Speaking</a></div></article>';
+  });
+  html+='</div></section>';
+
+  /* certificates */
+  html+='<section class="dcard" id="certs" style="--i:'+(i++)+'"><h2>My certificates</h2>';
+  if(certs.length){
+    html+='<div class="certs">';
+    certs.forEach(function(l,k){
+      var c=d.certs[l[0]],g=grade(c.pct),sp=d.speak[l[0]];
+      html+='<article class="ccard" style="--i:'+k+'"><p class="cc-t">Certificate of Completion</p><p class="cc-l">'+esc(l[1]+' · '+l[2])+'</p><p class="cc-n">'+esc(u?u.name:'')+'</p><p class="cc-m">Score '+c.pct+'% · Grade '+g[1]+(sp?' · Speaking '+sp.score+'%':'')+'</p><p class="cc-d">'+esc(c.date)+' · '+esc(c.no)+'</p>'+
+        '<div class="cc-b"><button type="button" class="dbtn" data-view="'+l[0]+'">View / print (A4)</button><button type="button" class="dbtn ghost" data-copy="'+esc(c.no)+'">Copy number</button><a class="dbtn ghost" href="verify.html?id='+encodeURIComponent(c.no)+'">Verify</a></div></article>';
+    });
+    html+='</div>';
+  }else{
+    html+='<div class="empty"><span class="big">🏅</span><p><b>No certificates yet.</b></p><p class="dnote">'+(u?'Pass a level quiz with '+PASS+'% or more, then tap “Get my certificate”.':'Log in, then pass a level quiz with '+PASS+'% or more to earn your first certificate.')+'</p></div>';
+  }
+  html+='</section>';
+
+  /* history */
+  var recent=d.hist.slice(-8).reverse();
+  html+='<section class="dcard two" style="--i:'+(i++)+'"><div><h2>Quiz scores over time</h2>'+chart(d.hist)+'</div><div><h2>Recent attempts</h2>'+
+    (recent.length?'<ul class="hist">'+recent.map(function(h){var l=LV.filter(function(v){return v[0]===h.page})[0];return '<li><span>'+(l?l[1]+' · '+l[2]:esc(h.page))+'<br><small class="dnote">'+fdate(h.t)+'</small></span><span>'+h.pct+'% · '+grade(h.pct)[1]+'</span></li>'}).join('')+'</ul>':'<p class="dnote">No quizzes yet. Open a level and try the quiz.</p>')+'</div></section>';
+
+  main.innerHTML=html;
+  paintChip();
+  animate(quiet);
+}
+
+function animate(quiet){
+  var run=function(){
+    main.classList.add('go');
+    main.querySelectorAll('.rp').forEach(function(c){c.style.strokeDashoffset=c.getAttribute('data-to')});
+    main.querySelectorAll('[data-count]').forEach(function(el){
+      var to=+el.getAttribute('data-count'),suf=el.getAttribute('data-suf')||'';
+      if(quiet||to===0||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){el.textContent=to+suf;return}
+      var t0=null;
+      (function step(t){t0=t0||t;var p=Math.min(1,(t-t0)/900);el.textContent=Math.round(to*(1-Math.pow(1-p,3)))+suf;if(p<1)requestAnimationFrame(step)})(performance.now());
+    });
+  };
+  if(quiet)run();else requestAnimationFrame(function(){requestAnimationFrame(run)});
+}
+
+/* picture in the round account button at the top (all pages that load script.js) */
+function paintChip(){
+  var u=me(),b=document.getElementById('acct');if(!u||!b)return;
+  var a=avatar(u),av=b.querySelector('.av');if(!av)return;
+  if(a){av.textContent='';av.style.backgroundImage='url("'+a+'")';av.style.backgroundSize='cover';av.style.backgroundPosition='center'}
+}
+
+/* ---------- profile photo ---------- */
+function say(msg,bad){var m=document.getElementById('dmsg');if(m){m.textContent=msg;m.className='dmsg'+(bad?' bad':'')}}
+function toAvatar(file,cb){
+  var fr=new FileReader();
+  fr.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var s=Math.min(im.width,im.height),c=document.createElement('canvas');
+      c.width=c.height=256;
+      c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);
+      cb(c.toDataURL('image/jpeg',.86));
+    };
+    im.onerror=function(){cb(null)};
+    im.src=fr.result;
+  };
+  fr.onerror=function(){cb(null)};
+  fr.readAsDataURL(file);
+}
+function setPhoto(file){
+  var u=me();if(!u)return;
+  if(!file)return;
+  if(!/^image\//.test(file.type)){say('Please choose a picture file (JPG, PNG or WebP).',true);return}
+  if(file.size>10*1024*1024){say('That picture is too big. Please choose one under 10 MB.',true);return}
+  say('Saving…');
+  toAvatar(file,function(url){
+    if(!url){say('This picture could not be read. Try a JPG or PNG.',true);return}
+    try{localStorage.setItem('sa-avatar:'+u.email,url)}catch(e){say('Could not save the picture on this device.',true);return}
+    render(true);
+    document.dispatchEvent(new Event('sa-auth'));
+    say('Photo saved on this device.');
+  });
+}
+
+/* ---------- certificate viewer ---------- */
+var QRSRC='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+function loadQR(cb){
+  if(window.qrcode)return cb();
+  var s=document.createElement('script');s.src=QRSRC;s.onload=cb;s.onerror=function(){cb()};document.head.appendChild(s);
+}
+function fit(){var w=document.getElementById('dcw');if(w)w.style.setProperty('--s',Math.min(1,(window.innerWidth-24)/1123))}
+function closeCert(){var o=document.getElementById('dcert');if(o)o.remove();document.body.classList.remove('dcert-open')}
+function showCert(key){
+  var u=me(),d=view(),c=d.certs[key],l=LV.filter(function(v){return v[0]===key})[0];
+  if(!u||!c||!l)return;
+  var g=grade(c.pct),sp=d.speak[key],marks=Math.round(c.pct*QN/100);
+  var vurl=new URL('verify.html',location.href);vurl.search='?id='+encodeURIComponent(c.no);
+  closeCert();
+  var o=document.createElement('div');o.id='dcert';
+  o.innerHTML='<div role="dialog" aria-modal="true" aria-label="Certificate of completion"><div class="dc-wrap" id="dcw"><div class="dc-sheet"><div><div class="orn" aria-hidden="true">✦ ✦ ✦</div><p class="sm">Spoken Saudi Arabic</p><h2 class="ct">Certificate of Completion</h2><p class="ca" lang="ar">شهادة إتمام</p></div><div><p class="sm">This certifies that</p><p class="cn">'+esc(u.name)+'</p><p class="sm">has successfully completed the level</p><p class="cl">'+esc(l[1]+' · '+l[2])+'</p><div class="cm"><div><b>'+marks+' / '+QN+'</b><span>Quiz marks</span></div><div><b>'+c.pct+'%</b><span>Score</span></div><div><b>'+g[1]+'</b><span>Grade · '+g[2]+'</span></div>'+(sp?'<div><b>'+sp.score+'%</b><span>Speaking test</span></div>':'')+'</div></div><div class="cf"><div><b>'+esc(c.date)+'</b><span>Date</span></div><div class="seal" aria-hidden="true">'+l[1]+'</div><div><b>'+esc(c.no)+'</b><span>Certificate no.</span></div><div class="qr"><div id="dqr"></div><span>Scan to verify</span></div></div></div></div><div class="dc-act"><button type="button" class="dbtn" id="dprint">Print or save as PDF (A4)</button><button type="button" class="dbtn ghost" id="dclose" style="background:#fffdf6;color:#1d2b24">Close</button></div></div>';
+  document.body.appendChild(o);document.body.classList.add('dcert-open');fit();
+  loadQR(function(){
+    var h=document.getElementById('dqr');if(!h)return;
+    if(!window.qrcode){h.parentNode.style.display='none';return}
+    var qr=qrcode(0,'M');qr.addData(vurl.href);qr.make();h.innerHTML=qr.createSvgTag({cellSize:3,margin:0,scalable:true});
+  });
+  document.getElementById('dclose').focus();
+}
+window.addEventListener('resize',fit);
+
+/* ---------- events ---------- */
+main.addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t)return;
+  if(t.id==='dpick'||t.id==='dpick2'){document.getElementById('dfile').click();return}
+  if(t.id==='drem'){var u=me();if(u){try{localStorage.removeItem('sa-avatar:'+u.email)}catch(x){}render(true);document.dispatchEvent(new Event('sa-auth'))}return}
+  if(t.id==='dlogin'){var a=document.getElementById('acct');if(a)a.click();return}
+  if(t.dataset.view){showCert(t.dataset.view);return}
+  if(t.dataset.copy){
+    var v=t.dataset.copy,done=function(){t.textContent='Copied ✓';setTimeout(function(){t.textContent='Copy number'},1500)};
+    if(navigator.clipboard)navigator.clipboard.writeText(v).then(done,function(){});else done();
+  }
+});
+main.addEventListener('change',function(e){if(e.target.id==='dfile'){setPhoto(e.target.files&&e.target.files[0]);e.target.value=''}});
+main.addEventListener('dragover',function(e){var p=document.getElementById('dprof');if(p&&me()){e.preventDefault();p.classList.add('drag')}});
+main.addEventListener('dragleave',function(){var p=document.getElementById('dprof');if(p)p.classList.remove('drag')});
+main.addEventListener('drop',function(e){var p=document.getElementById('dprof');if(!p||!me())return;e.preventDefault();p.classList.remove('drag');setPhoto(e.dataTransfer.files&&e.dataTransfer.files[0])});
+document.addEventListener('click',function(e){
+  var id=e.target.id;
+  if(id==='dprint')window.print();
+  else if(id==='dclose'||id==='dcert')closeCert();
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCert()});
+document.addEventListener('sa-auth',function(){render(true);paintChip()});
+
+render();
+/* bring in the newest progress saved on the server (when you are logged in) */
+if(me()){
+  fetch('/api/progress',{credentials:'same-origin',cache:'no-store'})
+    .then(function(r){return r.status===200?r.json():null})
+    .then(function(j){if(j&&j.data){remote=j.data;render(true)}})
+    .catch(function(){});
+}
+})();
+</script>
+</body>
+</html>
