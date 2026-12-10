@@ -1,6 +1,6 @@
 {
   "name": "gulf-arabic",
-  "main": "src/index.js",
+  "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./",          // the folder that holds index.html, script.js, etc.
