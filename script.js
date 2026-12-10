@@ -143,51 +143,97 @@ function grade(p){for(var i=0;i<GR.length;i++)if(p>=GR[i][0])return GR[i]}
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 var LV=[['a1','A1 · First words'],['a2','A2 · Daily life'],['b1','B1 · Real conversations'],['b2','B2 · Confident talk'],['c1','C1 · Natural speech'],['c2','C2 · Like a local']];
 
-/* ---- Accounts: saved only in this browser (no server) ---- */
+/* ---- Accounts: real login through the Cloudflare Worker (/api/...) ---- */
 var Auth=(function(){
-  var cur=null;
+  var cur=null,pushT=null;
   function jget(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
   function jset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-  function b64(buf){var a=new Uint8Array(buf),s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)}
-  function unb64(s){var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
-  function derive(pw,salt){
-    if(!(window.crypto&&crypto.subtle&&window.TextEncoder))return Promise.reject(new Error('nocrypto'));
-    return crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']).then(function(k){
-      return crypto.subtle.deriveBits({name:'PBKDF2',salt:salt,iterations:150000,hash:'SHA-256'},k,256);
-    }).then(b64);
+  function call(method,path,body){
+    var o={method:method,credentials:'same-origin',cache:'no-store'};
+    if(body!==undefined){o.headers={'Content-Type':'application/json'};o.body=JSON.stringify(body)}
+    return fetch(path,o).then(function(r){
+      return r.json().catch(function(){return {}}).then(function(j){j.status=r.status;return j});
+    });
   }
-  var NOSEC={error:'Accounts need a secure page (https) in this browser. Please host the site with https.'};
+  var NONET={error:'Could not reach the server. Check your internet and try again.'};
+  function setCur(u){
+    cur=u?{email:u.email,name:u.name}:null;
+    try{if(cur)localStorage.setItem('sa-me',JSON.stringify(cur));else localStorage.removeItem('sa-me')}catch(e){}
+  }
+  /* join two progress objects (this device + the server) without losing anything */
+  function merge(a,b){
+    var o={best:{},hist:[],seen:{},speak:{},certs:{}},k,seenT={};
+    [a,b].forEach(function(d){
+      if(!d)return;
+      for(k in (d.best||{}))o.best[k]=Math.max(o.best[k]||0,d.best[k]);
+      (d.hist||[]).forEach(function(h){if(h&&!seenT[h.t+'|'+h.page]){seenT[h.t+'|'+h.page]=1;o.hist.push(h)}});
+      for(k in (d.seen||{})){var s=o.seen[k]||[];(d.seen[k]||[]).forEach(function(x){if(s.indexOf(x)<0)s.push(x)});o.seen[k]=s.slice(-300)}
+      for(k in (d.speak||{}))if(!o.speak[k]||(d.speak[k].score>o.speak[k].score))o.speak[k]=d.speak[k];
+      for(k in (d.certs||{}))if(!o.certs[k])o.certs[k]=d.certs[k];
+    });
+    o.hist.sort(function(x,y){return (x.t||0)-(y.t||0)});
+    o.hist=o.hist.slice(-60);
+    return o;
+  }
+  function push(now){
+    if(!cur)return;
+    clearTimeout(pushT);
+    var go=function(){
+      if(!cur)return;
+      var d=jget('sa-data:'+cur.email,null);
+      if(d)call('PUT','/api/progress',d).catch(function(){});
+    };
+    if(now)go();else pushT=setTimeout(go,1500);
+  }
+  function pull(){
+    if(!cur)return Promise.resolve();
+    return call('GET','/api/progress').then(function(r){
+      if(r.status!==200||!cur)return;
+      var m=merge(jget('sa-data:'+cur.email,null),r.data);
+      jset('sa-data:'+cur.email,m);
+      push(true);
+    }).catch(function(){});
+  }
   var api={
-    users:function(){return jget('sa-users',{})},
     user:function(){return cur},
-    init:function(){var em=null;try{em=localStorage.getItem('sa-session')}catch(e){}var u=api.users()[em];cur=u?{email:em,name:u.name}:null},
+    /* the page shows the remembered user at once, then the server confirms it */
+    init:function(){
+      cur=jget('sa-me',null);if(cur&&!cur.email)cur=null;
+      call('GET','/api/me').then(function(r){
+        if(r.status===200&&r.user){
+          var changed=!cur||cur.email!==r.user.email||cur.name!==r.user.name;
+          setCur(r.user);pull();
+          if(changed)document.dispatchEvent(new Event('sa-auth'));
+        }else if(r.status===401&&cur){
+          setCur(null);document.dispatchEvent(new Event('sa-auth'));
+        }
+      }).catch(function(){});
+    },
     signup:function(name,email,pw){
       email=(email||'').trim().toLowerCase();name=(name||'').trim();
       if(name.length<2)return Promise.resolve({error:'Please type your name.'});
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return Promise.resolve({error:'Please type a valid email address.'});
-      if((pw||'').length<6)return Promise.resolve({error:'Use a password with at least 6 characters.'});
-      var us=api.users();if(us[email])return Promise.resolve({error:'This email already has an account. Please log in.'});
-      var salt;try{salt=crypto.getRandomValues(new Uint8Array(16))}catch(e){return Promise.resolve(NOSEC)}
-      return derive(pw,salt).then(function(h){
-        us[email]={name:name,salt:b64(salt),hash:h,created:Date.now()};jset('sa-users',us);
-        try{localStorage.setItem('sa-session',email)}catch(e){}
-        cur={email:email,name:name};return {ok:1};
-      },function(){return NOSEC});
+      if((pw||'').length<8)return Promise.resolve({error:'Use a password with at least 8 characters.'});
+      return call('POST','/api/signup',{name:name,email:email,password:pw}).then(function(r){
+        if(r.status===201&&r.user){setCur(r.user);return pull().then(function(){return {ok:1}})}
+        return {error:r.error||'Could not create the account.'};
+      },function(){return NONET});
     },
     login:function(email,pw){
       email=(email||'').trim().toLowerCase();
-      var u=api.users()[email];
-      if(!u)return Promise.resolve({error:'No account found for this email. Create an account first.'});
-      return derive(pw||'',unb64(u.salt)).then(function(h){
-        if(h!==u.hash)return {error:'The password is not correct.'};
-        try{localStorage.setItem('sa-session',email)}catch(e){}
-        cur={email:email,name:u.name};return {ok:1};
-      },function(){return NOSEC});
+      if(!email||!pw)return Promise.resolve({error:'Please type your email and password.'});
+      return call('POST','/api/login',{email:email,password:pw}).then(function(r){
+        if(r.status===200&&r.user){setCur(r.user);return pull().then(function(){return {ok:1}})}
+        return {error:r.error||'Could not log in.'};
+      },function(){return NONET});
     },
-    logout:function(){cur=null;try{localStorage.removeItem('sa-session')}catch(e){}},
-    reset:function(email){email=(email||'').trim().toLowerCase();var us=api.users();if(!us[email])return false;delete us[email];jset('sa-users',us);try{localStorage.removeItem('sa-data:'+email)}catch(e){}if(cur&&cur.email===email)api.logout();return true},
+    logout:function(){
+      if(cur){push(true);try{localStorage.removeItem('sa-data:'+cur.email)}catch(e){}}
+      setCur(null);
+      call('POST','/api/logout',{}).catch(function(){});
+    },
     data:function(){var d=jget('sa-data:'+(cur?cur.email:'guest'),null)||{};d.best=d.best||{};d.hist=d.hist||[];d.seen=d.seen||{};d.speak=d.speak||{};d.certs=d.certs||{};return d},
-    save:function(d){jset('sa-data:'+(cur?cur.email:'guest'),d)},
+    save:function(d){jset('sa-data:'+(cur?cur.email:'guest'),d);push(false)},
     record:function(pg,p){var d=api.data();if(p>(d.best[pg]||0))d.best[pg]=p;d.hist.push({page:pg,pct:p,t:Date.now()});if(d.hist.length>60)d.hist=d.hist.slice(-60);api.save(d)}
   };
   return api;
@@ -204,18 +250,11 @@ function showModal(html,label){
 }
 function openAuth(tab){
   tab=tab==='signup'?'signup':'login';var su=tab==='signup';
-  var m=showModal('<h2>'+(su?'Create your account':'Welcome back')+'</h2><div class="tabs"><button type="button" data-t="login" aria-pressed="'+!su+'">Log in</button><button type="button" data-t="signup" aria-pressed="'+su+'">Create account</button></div><form id="aform" novalidate>'+(su?'<label>Your name<input id="an" type="text" maxlength="40" autocomplete="name" placeholder="Full name"></label>':'')+'<label>Email address<input id="ae" type="email" autocomplete="email" placeholder="you@example.com"></label><label>Password<span class="pw"><input id="ap" type="password" autocomplete="'+(su?'new-password':'current-password')+'" placeholder="At least 6 characters"><button type="button" id="ashow">Show</button></span></label><p class="aerr" id="aerr" role="alert"></p><button class="qgo" type="submit" id="asub">'+(su?'Create account':'Log in')+'</button> <button type="button" class="qgo alt" id="aguest">Continue as guest</button></form><p class="small">Your account is saved only in this browser, on this device. There is no server, so nobody can recover a forgotten password. '+(su?'':'<button type="button" class="link" id="aforgot">Forgot password?</button>')+'</p>','Log in');
+  var m=showModal('<h2>'+(su?'Create your account':'Welcome back')+'</h2><div class="tabs"><button type="button" data-t="login" aria-pressed="'+!su+'">Log in</button><button type="button" data-t="signup" aria-pressed="'+su+'">Create account</button></div><form id="aform" novalidate>'+(su?'<label>Your name<input id="an" type="text" maxlength="40" autocomplete="name" placeholder="Full name"></label>':'')+'<label>Email address<input id="ae" type="email" autocomplete="email" placeholder="you@example.com"></label><label>Password<span class="pw"><input id="ap" type="password" autocomplete="'+(su?'new-password':'current-password')+'" placeholder="At least 8 characters"><button type="button" id="ashow">Show</button></span></label><p class="aerr" id="aerr" role="alert"></p><button class="qgo" type="submit" id="asub">'+(su?'Create account':'Log in')+'</button> <button type="button" class="qgo alt" id="aguest">Continue as guest</button></form><p class="small">Your account and progress are saved on our server, so you can log in from any device. Password reset by email is not available yet, so please remember your password.'+'</p>','Log in');
   var f=m.querySelector('#aform'),err=m.querySelector('#aerr');
   m.querySelector('.tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(b)openAuth(b.dataset.t)});
   m.querySelector('#ashow').addEventListener('click',function(){var i=m.querySelector('#ap'),h=i.type==='password';i.type=h?'text':'password';this.textContent=h?'Hide':'Show'});
   m.querySelector('#aguest').addEventListener('click',closeAuth);
-  var fg=m.querySelector('#aforgot');
-  if(fg)fg.addEventListener('click',function(){
-    var em=m.querySelector('#ae').value;
-    if(!em){err.textContent='Type your email first, then tap “Forgot password?” again.';return}
-    if(!Auth.users()[em.trim().toLowerCase()]){err.textContent='No account found for this email.';return}
-    if(confirm('To reset, this account and its saved progress will be deleted from this device. Then you can create it again with a new password. Continue?')){Auth.reset(em);err.textContent='Account removed. Tap “Create account” to start again.'}
-  });
   f.addEventListener('submit',function(e){
     e.preventDefault();err.textContent='';var btn=m.querySelector('#asub');btn.disabled=true;
     var p=su?Auth.signup(m.querySelector('#an').value,m.querySelector('#ae').value,m.querySelector('#ap').value):Auth.login(m.querySelector('#ae').value,m.querySelector('#ap').value);
@@ -453,7 +492,7 @@ if(qb&&QP){
   window.addEventListener('resize',fitCert);
 
   /* ---- Certificate QR code + register ---- */
-  var SITE_URL='https://gulf-arabic.tahasin32712.workers.dev/'; /* your public site address, e.g. 'https://your-site.workers.dev/'. Needed so the QR works when you test on localhost */
+  var SITE_URL=''; /* your public site address, e.g. 'https://your-site.workers.dev/'. Needed so the QR works when you test on localhost */
   var CERT_API='/api/certs/'; /* register kept by your Cloudflare Worker (see worker.js) */
   var QRSRC='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
   var loadQR=function(cb){

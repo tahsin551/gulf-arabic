@@ -8,6 +8,12 @@
   },
   "kv_namespaces": [
     { "binding": "DATA", "id": "8d14fb0a8f224de49976369e41e4b0f1" }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gulf-arabic-db",
+      "database_id": "f46d490d-255d-45b4-9cbe-c1aa50e6049c"
+    }
   ]
 }
-

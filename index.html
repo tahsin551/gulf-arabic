@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;700&family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <style>
-.upd{font-size:.85rem;color:var(--muted)}
+.upd{font-size:.85rem;color:var(--muted);white-space:normal}
 .copy{font-size:.85rem;color:var(--muted)}
 header,header nav{min-width:0;max-width:100%}
 @media (max-width:640px){
@@ -85,12 +85,17 @@ header,header nav{min-width:0;max-width:100%}
 <script src="reviews.js"></script>
 <script>
 (function(){
-  // The text in quotes below is replaced automatically at every deploy (see the build command).
-  // To set it by hand instead, write a date here, e.g. '2026-12-10T12:00:00+06:00'
-  var LAST_UPDATED = '__BUILD_TIME__';
+  // 1) Filled in automatically at every deploy by the build command.
+  var BUILD_TIME = '__BUILD_TIME__';
+  // 2) Used only if the build command is not set up (or on a local preview).
+  //    Change this date by hand when you update the site.
+  var MANUAL_TIME = '2026-12-10T12:00:00+06:00';
+
   var el = document.getElementById('upd');
-  var t = Date.parse(LAST_UPDATED);
-  if (isNaN(t)) { if (el) el.style.display = 'none'; return; }   // local preview: hide the label
+  if (!el) return;
+  var t = Date.parse(BUILD_TIME);
+  if (isNaN(t)) t = Date.parse(MANUAL_TIME);
+  if (isNaN(t)) { el.style.display = 'none'; return; }
   function show(){
     var h = Math.max(0, Math.floor((Date.now() - t) / 36e5));
     var txt = h < 1 ? 'less than 1 hour ago'

@@ -1,23 +1,222 @@
 // Cloudflare Worker for Spoken Saudi Arabic
-// Stores shared reviews and the certificate register in Workers KV (binding name: DATA).
+//
+// Bindings needed (see wrangler.jsonc):
+//   DATA            Workers KV namespace   -> reviews and the certificate register
+//   DB              D1 database            -> user accounts and learner progress
+//   SESSION_SECRET  Worker secret (text)   -> signs the login cookie
+//   ASSETS          static website files
+//
 // Routes:
-//   GET  /api/reviews        -> list of reviews (newest last)
-//   POST /api/reviews        -> add a review
-//   GET  /api/certs/:id      -> one certificate record (404 if unknown)
-//   PUT  /api/certs/:id      -> create a certificate record (only once per id)
+//   POST /api/signup      {name,email,password}  create account + log in
+//   POST /api/login       {email,password}       log in
+//   POST /api/logout                             log out
+//   GET  /api/me                                 who is logged in
+//   GET  /api/progress    PUT /api/progress      quiz marks, speaking marks, certificates
+//   GET  /api/reviews     POST /api/reviews      shared reviews
+//   GET  /api/certs/:id   PUT /api/certs/:id     certificate register (PUT needs login)
 
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 const MAX_REVIEWS = 100;
 const CERT_ID = /^SA-[A-Z0-9]{2}-\d{8}-[0-9A-F]{8}$/;
 
-const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+const COOKIE = 'sa_session';
+const SESSION_DAYS = 30;
+const PBKDF2_ITER = 100000;          // Workers allows at most 100000
+const MAX_FAILS = 5;                 // wrong passwords before a short lock
+const LOCK_MS = 15 * 60 * 1000;
+const MAX_PROGRESS_BYTES = 50000;
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+const json = (data, status = 200, headers) =>
+  new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...(headers || {}) } });
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 
 async function readJson(request, maxBytes) {
   const text = await request.text();
   if (text.length > maxBytes) throw new Error('too large');
-  return JSON.parse(text);
+  return text ? JSON.parse(text) : {};
 }
+
+/* ---------- small crypto helpers ---------- */
+
+function b64u(buf) {
+  let s = '';
+  for (const x of new Uint8Array(buf)) s += String.fromCharCode(x);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function unb64u(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const b = atob(s);
+  const a = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  return a;
+}
+async function hashPw(pw, salt, iter) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, key, 256));
+}
+function safeEq(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+  return d === 0;
+}
+const hmacKey = (env) =>
+  crypto.subtle.importKey('raw', enc.encode(env.SESSION_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+
+async function makeToken(env, email) {
+  const payload = b64u(enc.encode(JSON.stringify({ e: email, x: Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400 })));
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(payload));
+  return payload + '.' + b64u(sig);
+}
+async function readToken(env, token) {
+  try {
+    const [p, s] = String(token || '').split('.');
+    if (!p || !s) return null;
+    const ok = await crypto.subtle.verify('HMAC', await hmacKey(env), unb64u(s), enc.encode(p));
+    if (!ok) return null;
+    const o = JSON.parse(dec.decode(unb64u(p)));
+    if (!o || !o.e || o.x < Math.floor(Date.now() / 1000)) return null;
+    return String(o.e);
+  } catch (e) {
+    return null;
+  }
+}
+function cookieValue(request, name) {
+  const h = request.headers.get('Cookie') || '';
+  for (const part of h.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return '';
+}
+const sessionCookie = (token) =>
+  `${COOKIE}=${token}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
+const clearCookie = () => `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+
+async function sessionEmail(request, env) {
+  if (!env.SESSION_SECRET) return null;
+  return readToken(env, cookieValue(request, COOKIE));
+}
+function normEmail(v) {
+  const e = String(v || '').trim().toLowerCase();
+  return e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) ? e : '';
+}
+const sameOrigin = (request, url) => {
+  const o = request.headers.get('Origin');
+  return !o || o === url.origin;
+};
+const accountsReady = (env) => !!(env.DB && env.SESSION_SECRET);
+const notReady = () => json({ error: 'Accounts are not set up on the server yet.' }, 503);
+
+/* ---------- accounts ---------- */
+
+async function handleSignup(request, env) {
+  let b;
+  try { b = await readJson(request, 2000); } catch (e) { return json({ error: 'Bad request.' }, 400); }
+  const name = clean(b.name, 40);
+  const email = normEmail(b.email);
+  const pw = String(b.password || '');
+  if (name.length < 2) return json({ error: 'Please type your name.' }, 400);
+  if (!email) return json({ error: 'Please type a valid email address.' }, 400);
+  if (pw.length < 8 || pw.length > 200) return json({ error: 'Use a password with at least 8 characters.' }, 400);
+
+  const exists = await env.DB.prepare('SELECT 1 AS x FROM users WHERE email = ?').bind(email).first();
+  if (exists) return json({ error: 'This email already has an account. Please log in.' }, 409);
+
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await hashPw(pw, salt, PBKDF2_ITER);
+  try {
+    await env.DB.prepare('INSERT INTO users (email, name, salt, hash, iter, created) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(email, name, b64u(salt), b64u(hash), PBKDF2_ITER, Date.now()).run();
+  } catch (e) {
+    return json({ error: 'This email already has an account. Please log in.' }, 409);
+  }
+  const token = await makeToken(env, email);
+  return json({ ok: true, user: { email, name } }, 201, { 'Set-Cookie': sessionCookie(token) });
+}
+
+async function handleLogin(request, env) {
+  let b;
+  try { b = await readJson(request, 2000); } catch (e) { return json({ error: 'Bad request.' }, 400); }
+  const email = normEmail(b.email);
+  const pw = String(b.password || '').slice(0, 200);
+  const bad = () => json({ error: 'Email or password is not correct.' }, 401);
+
+  const row = email
+    ? await env.DB.prepare('SELECT email, name, salt, hash, iter, fails, locked_until FROM users WHERE email = ?').bind(email).first()
+    : null;
+  const now = Date.now();
+  if (row && row.locked_until > now) {
+    return json({ error: 'Too many wrong attempts. Please try again in a few minutes.' }, 429);
+  }
+  // do the same work even for unknown emails, so timing does not reveal which emails exist
+  const salt = row ? unb64u(row.salt) : crypto.getRandomValues(new Uint8Array(16));
+  const hash = await hashPw(pw, salt, row ? row.iter : PBKDF2_ITER);
+  const ok = !!row && safeEq(hash, unb64u(row.hash));
+
+  if (!ok) {
+    if (row) {
+      const fails = row.fails + 1;
+      if (fails >= MAX_FAILS) {
+        await env.DB.prepare('UPDATE users SET fails = 0, locked_until = ? WHERE email = ?').bind(now + LOCK_MS, email).run();
+      } else {
+        await env.DB.prepare('UPDATE users SET fails = ? WHERE email = ?').bind(fails, email).run();
+      }
+    }
+    return bad();
+  }
+  if (row.fails > 0 || row.locked_until > 0) {
+    await env.DB.prepare('UPDATE users SET fails = 0, locked_until = 0 WHERE email = ?').bind(email).run();
+  }
+  const token = await makeToken(env, email);
+  return json({ ok: true, user: { email: row.email, name: row.name } }, 200, { 'Set-Cookie': sessionCookie(token) });
+}
+
+async function handleMe(request, env) {
+  const email = await sessionEmail(request, env);
+  if (!email) return json({ error: 'not logged in' }, 401, { 'Set-Cookie': clearCookie() });
+  const row = await env.DB.prepare('SELECT email, name FROM users WHERE email = ?').bind(email).first();
+  if (!row) return json({ error: 'not logged in' }, 401, { 'Set-Cookie': clearCookie() });
+  return json({ user: { email: row.email, name: row.name } });
+}
+
+async function handleProgress(request, env) {
+  const email = await sessionEmail(request, env);
+  if (!email) return json({ error: 'login required' }, 401);
+
+  if (request.method === 'GET') {
+    const row = await env.DB.prepare('SELECT data FROM progress WHERE email = ?').bind(email).first();
+    let data = null;
+    try { data = row ? JSON.parse(row.data) : null; } catch (e) { data = null; }
+    return json({ data });
+  }
+  if (request.method === 'PUT') {
+    let b;
+    try { b = await readJson(request, MAX_PROGRESS_BYTES); } catch (e) { return json({ error: 'bad request' }, 400); }
+    const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    const d = {
+      best: obj(b.best),
+      hist: Array.isArray(b.hist) ? b.hist.slice(-60) : [],
+      seen: obj(b.seen),
+      speak: obj(b.speak),
+      certs: obj(b.certs),
+    };
+    const text = JSON.stringify(d);
+    if (text.length > MAX_PROGRESS_BYTES) return json({ error: 'too large' }, 413);
+    await env.DB.prepare(
+      'INSERT INTO progress (email, data, updated) VALUES (?, ?, ?) ' +
+      'ON CONFLICT(email) DO UPDATE SET data = excluded.data, updated = excluded.updated'
+    ).bind(email, text, Date.now()).run();
+    return json({ ok: true });
+  }
+  return json({ error: 'method not allowed' }, 405);
+}
+
+/* ---------- reviews ---------- */
 
 async function handleReviews(request, env) {
   if (request.method === 'GET') {
@@ -42,6 +241,8 @@ async function handleReviews(request, env) {
   return json({ error: 'method not allowed' }, 405);
 }
 
+/* ---------- certificate register ---------- */
+
 async function handleCert(request, env, id) {
   if (!CERT_ID.test(id)) return json({ error: 'bad id' }, 400);
   const key = 'cert:' + id;
@@ -52,6 +253,8 @@ async function handleCert(request, env, id) {
   }
 
   if (request.method === 'PUT') {
+    // only logged-in learners can add a certificate
+    if (!(await sessionEmail(request, env))) return json({ error: 'login required' }, 401);
     let b;
     try { b = await readJson(request, 1500); } catch (e) { return json({ error: 'bad request' }, 400); }
     const rec = {
@@ -71,16 +274,37 @@ async function handleCert(request, env, id) {
   return json({ error: 'method not allowed' }, 405);
 }
 
+/* ---------- router ---------- */
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (path === '/api/reviews') return handleReviews(request, env);
-    if (path.startsWith('/api/certs/')) return handleCert(request, env, decodeURIComponent(path.slice('/api/certs/'.length)));
-    if (path.startsWith('/api/')) return json({ error: 'not found' }, 404);
+    if (!path.startsWith('/api/')) return env.ASSETS.fetch(request); // normal website files
 
-    // everything else is your normal website files
-    return env.ASSETS.fetch(request);
+    if (request.method !== 'GET' && request.method !== 'HEAD' && !sameOrigin(request, url)) {
+      return json({ error: 'forbidden' }, 403);
+    }
+
+    try {
+      if (path === '/api/reviews') return await handleReviews(request, env);
+      if (path.startsWith('/api/certs/')) return await handleCert(request, env, decodeURIComponent(path.slice('/api/certs/'.length)));
+
+      if (path === '/api/signup' || path === '/api/login' || path === '/api/logout' || path === '/api/me' || path === '/api/progress') {
+        if (path === '/api/logout') {
+          if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+          return json({ ok: true }, 200, { 'Set-Cookie': clearCookie() });
+        }
+        if (!accountsReady(env)) return notReady();
+        if (path === '/api/signup') return request.method === 'POST' ? await handleSignup(request, env) : json({ error: 'method not allowed' }, 405);
+        if (path === '/api/login') return request.method === 'POST' ? await handleLogin(request, env) : json({ error: 'method not allowed' }, 405);
+        if (path === '/api/me') return request.method === 'GET' ? await handleMe(request, env) : json({ error: 'method not allowed' }, 405);
+        return await handleProgress(request, env);
+      }
+      return json({ error: 'not found' }, 404);
+    } catch (e) {
+      return json({ error: 'Server error. Please try again.' }, 500);
+    }
   },
 };
