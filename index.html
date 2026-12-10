@@ -85,16 +85,18 @@ header,header nav{min-width:0;max-width:100%}
 <script src="reviews.js"></script>
 <script>
 (function(){
-  // Change this date each time you update the site
-  var LAST_UPDATED = '2026-12-08T12:00:00+06:00';
-  // Automatic alternative: var t = new Date(document.lastModified).getTime();
-  var t = new Date(LAST_UPDATED).getTime();
+  // The text in quotes below is replaced automatically at every deploy (see the build command).
+  // To set it by hand instead, write a date here, e.g. '2026-12-10T12:00:00+06:00'
+  var LAST_UPDATED = '__BUILD_TIME__';
+  var el = document.getElementById('upd');
+  var t = Date.parse(LAST_UPDATED);
+  if (isNaN(t)) { if (el) el.style.display = 'none'; return; }   // local preview: hide the label
   function show(){
     var h = Math.max(0, Math.floor((Date.now() - t) / 36e5));
     var txt = h < 1 ? 'less than 1 hour ago'
             : h < 48 ? h + ' hour' + (h > 1 ? 's' : '') + ' ago'
             : Math.floor(h / 24) + ' days ago';
-    document.getElementById('upd').textContent = 'Updated ' + txt;
+    el.textContent = 'Updated ' + txt;
   }
   show(); setInterval(show, 60000);
 })();
