@@ -44,7 +44,7 @@ polite:[
 ["إن شاء الله","in sha-LLAH","God willing"],
 ["آسف","AA-sif","Sorry"],
 ["يلا","YAL-la","Let’s go"]]};
-var N=[["١","واحد","WAA-hid"],["٢","اثنين","ith-NEEN"],["٣","ثلاثة","tha-LAA-tha"],["٤","أربعة","AR-ba-'a"],["٥","خمسة","KHAM-sa"],["٦","ستة","SIT-ta"],["٧","سبعة","SAB-'a"],["٨","ثمانية","tha-MAA-ni-ya"],["٩","تسعة","TIS-'a"],["١٠","عشرة","'ASH-ra"]];
+var N=[["١","واحد","WAA-hid"],["٢","اثنين","ith-NEEN"],["٣","ثلاثة","tha-LAA-tha"],["٤","أربعة","AR-ba-a"],["٥","خمسة","KHAM-sa"],["٦","ستة","SIT-ta"],["٧","سبعة","SAB-a"],["٨","ثمانية","tha-MAA-ni-ya"],["٩","تسعة","TIS-a"],["١٠","عشرة","ASH-ra"]];
 
 /* ---- Sound: tap a phrase to hear it ---- */
 function pick(){var vs=speechSynthesis.getVoices();V=vs.find(function(v){return /^ar[-_]SA/i.test(v.lang)})||vs.find(function(v){return /^ar/i.test(v.lang)})||null}
@@ -269,7 +269,7 @@ function openAccount(){
     var b=d.best[l[0]],s=d.speak[l[0]],c=d.certs[l[0]];
     return '<a class="prow" href="'+(l[0])+'.html"><b>'+l[1]+'</b><span>Quiz: '+(b!=null?b+'% · '+grade(b)[1]:'not taken')+'</span><span>Speaking: '+(s?s.score+'%':'not taken')+'</span><span>'+(c?'✓ Certificate':'—')+'</span></a>';
   }).join('');
-  var m=showModal('<h2>'+esc(u.name)+'</h2><p class="small">'+esc(u.email)+'</p><div class="prog">'+rows+'</div><button type="button" class="qgo alt" id="alogout">Log out</button>','My account');
+  var m=showModal('<h2>'+esc(u.name)+'</h2><p class="small">'+esc(u.email)+'</p><div class="prog">'+rows+'</div><a class="qgo" href="dashboard.html" style="display:inline-block;text-decoration:none">My dashboard</a> <button type="button" class="qgo alt" id="alogout">Log out</button>','My account');
   m.querySelector('#alogout').addEventListener('click',function(){Auth.logout();closeAuth();document.dispatchEvent(new Event('sa-auth'))});
 }
 document.addEventListener('click',function(e){if(e.target.id==='axclose'||e.target.id==='auth')closeAuth()});
@@ -278,7 +278,7 @@ function mountAcct(){
   var hd=document.querySelector('header');if(!hd)return;
   var b=document.createElement('button');b.type='button';b.className='acct';b.id='acct';
   hd.appendChild(b);
-  function sync(){var u=Auth.user();b.innerHTML=u?'<i class="av">'+esc(u.name.charAt(0).toUpperCase())+'</i><span>'+esc(u.name.split(' ')[0])+'</span>':'<i class="av">☺</i><span>Log in</span>';b.setAttribute('aria-label',u?'My account':'Log in or create an account')}
+  function sync(){var u=Auth.user();b.innerHTML=u?'<i class="av">'+esc(u.name.charAt(0).toUpperCase())+'</i><span>'+esc(u.name.split(' ')[0])+'</span>':'<i class="av">☺</i><span>Log in</span>';b.setAttribute('aria-label',u?'My account':'Log in or create an account');try{var a=u&&localStorage.getItem('sa-avatar:'+u.email),v=b.querySelector('.av');if(a&&v){v.textContent='';v.style.backgroundImage='url("'+a+'")';v.style.backgroundSize='cover';v.style.backgroundPosition='center'}}catch(e){}}
   sync();
   b.addEventListener('click',function(){Auth.user()?openAccount():openAuth('login')});
   document.addEventListener('sa-auth',sync);
@@ -490,7 +490,6 @@ if(qb&&QP){
   var closeCert=function(){var ov=document.getElementById('cert');if(ov)ov.remove();document.body.classList.remove('cert-open')};
   var fitCert=function(){var w=document.getElementById('cwrap');if(w)w.style.setProperty('--s',Math.min(1,(window.innerWidth-24)/1123))};
   window.addEventListener('resize',fitCert);
-
   /* ---- Certificate QR code + register ---- */
   var SITE_URL=''; /* your public site address, e.g. 'https://your-site.workers.dev/'. Needed so the QR works when you test on localhost */
   var CERT_API='/api/certs/'; /* register kept by your Cloudflare Worker (see worker.js) */
@@ -563,4 +562,3 @@ if(qb&&QP){
 }
 initUI();
 })();
-
