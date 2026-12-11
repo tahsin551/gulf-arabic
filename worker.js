@@ -187,6 +187,47 @@ async function handleMe(request, env) {
 
 /* ---------- progress (marks, certificates and the profile picture) ---------- */
 
+/* Combine what the server already has with what a device sends, so one device can never erase another's marks or certificates. */
+function mergeProgress(old, inc) {
+  const o = { best: {}, hist: [], seen: {}, speak: {}, certs: {} };
+  const seenT = {};
+  for (const d of [old, inc]) {
+    if (!d || typeof d !== 'object') continue;
+    for (const k of Object.keys(d.best || {})) o.best[k] = Math.max(o.best[k] || 0, Number(d.best[k]) || 0);
+    for (const h of (Array.isArray(d.hist) ? d.hist : [])) {
+      if (h && typeof h === 'object') {
+        const key = h.t + '|' + h.page;
+        if (!seenT[key]) { seenT[key] = 1; o.hist.push(h); }
+      }
+    }
+    for (const k of Object.keys(d.seen || {})) {
+      const list = o.seen[k] || [];
+      for (const x of (Array.isArray(d.seen[k]) ? d.seen[k] : [])) if (list.indexOf(x) < 0) list.push(x);
+      o.seen[k] = list.slice(-300);
+    }
+    for (const k of Object.keys(d.speak || {})) {
+      const v = d.speak[k];
+      if (v && typeof v === 'object' && (!o.speak[k] || (Number(v.score) || 0) > (Number(o.speak[k].score) || 0))) o.speak[k] = v;
+    }
+  }
+  o.hist.sort((a, b) => (a.t || 0) - (b.t || 0));
+  o.hist = o.hist.slice(-60);
+
+  // certificates: the newest one for each level wins (the device that just sent wins a tie)
+  const oldC = (old && old.certs) || {};
+  const incC = (inc && inc.certs) || {};
+  for (const k of new Set([...Object.keys(oldC), ...Object.keys(incC)])) {
+    const a = oldC[k], b = incC[k];
+    if (!a) o.certs[k] = b;
+    else if (!b) o.certs[k] = a;
+    else {
+      const ta = Number(a.t) || 0, tb = Number(b.t) || 0;
+      o.certs[k] = tb >= ta ? b : a;
+    }
+  }
+  return o;
+}
+
 async function handleProgress(request, env) {
   const email = await sessionEmail(request, env);
   if (!email) return json({ error: 'login required' }, 401);
@@ -202,7 +243,7 @@ async function handleProgress(request, env) {
     let b;
     try { b = await readJson(request, MAX_PROGRESS_BYTES); } catch (e) { return json({ error: 'bad request' }, 400); }
     const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-    const d = {
+    const incoming = {
       best: obj(b.best),
       hist: Array.isArray(b.hist) ? b.hist.slice(-60) : [],
       seen: obj(b.seen),
@@ -210,23 +251,24 @@ async function handleProgress(request, env) {
       certs: obj(b.certs),
     };
 
-    // profile picture: a small JPEG data URL (or '' = removed) plus the time it was changed
+    // what the server already has
+    const row = await env.DB.prepare('SELECT data FROM progress WHERE email = ?').bind(email).first();
+    let old = null;
+    try { old = row ? JSON.parse(row.data) : null; } catch (e) { old = null; }
+
+    const d = mergeProgress(old, incoming);
+
+    // profile picture: a small JPEG data URL (or '' = removed) plus the time it was changed. The newest change wins.
     const okAvatar = typeof b.avatar === 'string' && Number.isFinite(b.avatarT) &&
       (b.avatar === '' ||
         (b.avatar.length <= MAX_AVATAR_CHARS && /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/.test(b.avatar)));
-    if (okAvatar) {
+    const oldT = old && typeof old.avatar === 'string' && Number.isFinite(old.avatarT) ? old.avatarT : null;
+    if (okAvatar && (oldT === null || b.avatarT >= oldT)) {
       d.avatar = b.avatar;
       d.avatarT = b.avatarT;
-    } else {
-      // this device sent no (valid) picture: keep the one already saved on the server
-      const row = await env.DB.prepare('SELECT data FROM progress WHERE email = ?').bind(email).first();
-      try {
-        const old = row ? JSON.parse(row.data) : null;
-        if (old && typeof old.avatar === 'string' && Number.isFinite(old.avatarT)) {
-          d.avatar = old.avatar;
-          d.avatarT = old.avatarT;
-        }
-      } catch (e) { /* ignore */ }
+    } else if (oldT !== null) {
+      d.avatar = old.avatar;
+      d.avatarT = old.avatarT;
     }
 
     const text = JSON.stringify(d);
