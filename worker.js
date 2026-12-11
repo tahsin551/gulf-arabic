@@ -1,8 +1,8 @@
 // Cloudflare Worker for Spoken Saudi Arabic
 //
 // Bindings needed (see wrangler.jsonc):
-//   DATA            Workers KV namespace   -> reviews and the certificate register
-//   DB              D1 database            -> user accounts and learner progress
+//   DATA            Workers KV namespace   -> reviews (and older certificates)
+//   DB              D1 database            -> accounts, progress, profile pictures, certificates
 //   SESSION_SECRET  Worker secret (text)   -> signs the login cookie
 //   ASSETS          static website files
 //
@@ -11,7 +11,7 @@
 //   POST /api/login       {email,password}       log in
 //   POST /api/logout                             log out
 //   GET  /api/me                                 who is logged in
-//   GET  /api/progress    PUT /api/progress      quiz marks, speaking marks, certificates
+//   GET  /api/progress    PUT /api/progress      quiz marks, speaking marks, certificates, profile picture
 //   GET  /api/reviews     POST /api/reviews      shared reviews
 //   GET  /api/certs/:id   PUT /api/certs/:id     certificate register (PUT needs login)
 
@@ -24,7 +24,8 @@ const SESSION_DAYS = 30;
 const PBKDF2_ITER = 100000;          // Workers allows at most 100000
 const MAX_FAILS = 5;                 // wrong passwords before a short lock
 const LOCK_MS = 15 * 60 * 1000;
-const MAX_PROGRESS_BYTES = 50000;
+const MAX_PROGRESS_BYTES = 200000;
+const MAX_AVATAR_CHARS = 90000;      // the browser shrinks the photo to about 10-20 KB first
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -184,6 +185,8 @@ async function handleMe(request, env) {
   return json({ user: { email: row.email, name: row.name } });
 }
 
+/* ---------- progress (marks, certificates and the profile picture) ---------- */
+
 async function handleProgress(request, env) {
   const email = await sessionEmail(request, env);
   if (!email) return json({ error: 'login required' }, 401);
@@ -194,6 +197,7 @@ async function handleProgress(request, env) {
     try { data = row ? JSON.parse(row.data) : null; } catch (e) { data = null; }
     return json({ data });
   }
+
   if (request.method === 'PUT') {
     let b;
     try { b = await readJson(request, MAX_PROGRESS_BYTES); } catch (e) { return json({ error: 'bad request' }, 400); }
@@ -205,6 +209,26 @@ async function handleProgress(request, env) {
       speak: obj(b.speak),
       certs: obj(b.certs),
     };
+
+    // profile picture: a small JPEG data URL (or '' = removed) plus the time it was changed
+    const okAvatar = typeof b.avatar === 'string' && Number.isFinite(b.avatarT) &&
+      (b.avatar === '' ||
+        (b.avatar.length <= MAX_AVATAR_CHARS && /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/.test(b.avatar)));
+    if (okAvatar) {
+      d.avatar = b.avatar;
+      d.avatarT = b.avatarT;
+    } else {
+      // this device sent no (valid) picture: keep the one already saved on the server
+      const row = await env.DB.prepare('SELECT data FROM progress WHERE email = ?').bind(email).first();
+      try {
+        const old = row ? JSON.parse(row.data) : null;
+        if (old && typeof old.avatar === 'string' && Number.isFinite(old.avatarT)) {
+          d.avatar = old.avatar;
+          d.avatarT = old.avatarT;
+        }
+      } catch (e) { /* ignore */ }
+    }
+
     const text = JSON.stringify(d);
     if (text.length > MAX_PROGRESS_BYTES) return json({ error: 'too large' }, 413);
     await env.DB.prepare(
@@ -213,6 +237,7 @@ async function handleProgress(request, env) {
     ).bind(email, text, Date.now()).run();
     return json({ ok: true });
   }
+
   return json({ error: 'method not allowed' }, 405);
 }
 
@@ -242,19 +267,47 @@ async function handleReviews(request, env) {
 }
 
 /* ---------- certificate register ---------- */
+// Certificates live in the D1 table "certs": every phone and computer sees a new one at once.
+// Older certificates saved in KV are still found, and KV is used if the table does not exist yet.
+
+async function certGet(env, id) {
+  try {
+    const r = await env.DB.prepare('SELECT name, level, pct, grade, speak, date FROM certs WHERE id = ?').bind(id).first();
+    if (r) {
+      const rec = { n: r.name, c: r.level, p: r.pct, g: r.grade, d: r.date };
+      if (r.speak != null) rec.s = r.speak;
+      return rec;
+    }
+  } catch (e) { /* table missing: fall back to KV */ }
+  try { return await env.DATA.get('cert:' + id, 'json'); } catch (e) { return null; }
+}
+
+async function certPut(env, id, rec, email) {
+  if (await certGet(env, id)) return false; // already registered: never overwrite
+  try {
+    await env.DB.prepare(
+      'INSERT INTO certs (id, name, level, pct, grade, speak, date, email, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(id, rec.n, rec.c, rec.p, rec.g, rec.s == null ? null : rec.s, rec.d, email, Date.now()).run();
+    return true;
+  } catch (e) {
+    if (await certGet(env, id)) return false;               // someone saved it a moment earlier
+    await env.DATA.put('cert:' + id, JSON.stringify(rec));  // table missing: use KV
+    return true;
+  }
+}
 
 async function handleCert(request, env, id) {
   if (!CERT_ID.test(id)) return json({ error: 'bad id' }, 400);
-  const key = 'cert:' + id;
 
   if (request.method === 'GET') {
-    const rec = await env.DATA.get(key, 'json');
+    const rec = await certGet(env, id);
     return rec ? json(rec) : json({ error: 'not found' }, 404);
   }
 
   if (request.method === 'PUT') {
     // only logged-in learners can add a certificate
-    if (!(await sessionEmail(request, env))) return json({ error: 'login required' }, 401);
+    const email = await sessionEmail(request, env);
+    if (!email) return json({ error: 'login required' }, 401);
     let b;
     try { b = await readJson(request, 1500); } catch (e) { return json({ error: 'bad request' }, 400); }
     const rec = {
@@ -266,9 +319,8 @@ async function handleCert(request, env, id) {
     };
     if (b.s != null) rec.s = Math.max(0, Math.min(100, Math.round(Number(b.s))));
     if (!rec.n || !rec.c || !rec.d || Number.isNaN(rec.p)) return json({ error: 'invalid certificate' }, 400);
-    if (await env.DATA.get(key)) return json({ error: 'already exists' }, 409); // never overwrite
-    await env.DATA.put(key, JSON.stringify(rec));
-    return json({ ok: true }, 201);
+    const created = await certPut(env, id, rec, email);
+    return created ? json({ ok: true }, 201) : json({ error: 'already exists' }, 409);
   }
 
   return json({ error: 'method not allowed' }, 405);
