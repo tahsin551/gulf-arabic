@@ -144,6 +144,17 @@ function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(M
 var LV=[['a1','A1 · First words'],['a2','A2 · Daily life'],['b1','B1 · Real conversations'],['b2','B2 · Confident talk'],['c1','C1 · Natural speech'],['c2','C2 · Like a local']];
 
 /* ---- Accounts: real login through the Cloudflare Worker (/api/...) ---- */
+
+/* When was this certificate made?
+   New certificates have a time stamp "t". Older ones have no "t", so we read the date inside the certificate number,
+   for example SA-B1-20261211-AB12CD34 means 11 December 2026. */
+function certTime(c){
+  if(!c)return 0;
+  if(c.t>0)return c.t;
+  var m=/-(\d{4})(\d{2})(\d{2})-/.exec(String(c.no||''));
+  return m?Date.UTC(+m[1],+m[2]-1,+m[3]):0;
+}
+
 var Auth=(function(){
   var cur=null,pushT=null;
   function jget(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
@@ -169,7 +180,8 @@ var Auth=(function(){
       (d.hist||[]).forEach(function(h){if(h&&!seenT[h.t+'|'+h.page]){seenT[h.t+'|'+h.page]=1;o.hist.push(h)}});
       for(k in (d.seen||{})){var s=o.seen[k]||[];(d.seen[k]||[]).forEach(function(x){if(s.indexOf(x)<0)s.push(x)});o.seen[k]=s.slice(-300)}
       for(k in (d.speak||{}))if(!o.speak[k]||(d.speak[k].score>o.speak[k].score))o.speak[k]=d.speak[k];
-      for(k in (d.certs||{}))if(!o.certs[k])o.certs[k]=d.certs[k];
+      /* certificates: the newest one for each level wins */
+      for(k in (d.certs||{}))if(!o.certs[k]||certTime(d.certs[k])>certTime(o.certs[k]))o.certs[k]=d.certs[k];
       if((d.avatarT||0)>(o.avatarT||0)){o.avatarT=d.avatarT;o.avatar=d.avatar||''}
     });
     o.hist.sort(function(x,y){return (x.t||0)-(y.t||0)});
@@ -205,10 +217,13 @@ var Auth=(function(){
     if(!cur)return Promise.resolve();
     return call('GET','/api/progress').then(function(r){
       if(r.status!==200||!cur)return;
+      var before=JSON.stringify((jget('sa-data:'+cur.email,null)||{}).certs||{});
       var m=merge(jget('sa-data:'+cur.email,null),r.data);
       syncAvatar(m);
       jset('sa-data:'+cur.email,m);
       push(true);
+      /* a newer certificate came from the server: tell the page so it can show it */
+      if(JSON.stringify(m.certs)!==before)document.dispatchEvent(new Event('sa-auth'));
     }).catch(function(){});
   }
   var api={
@@ -610,3 +625,5 @@ if(qb&&QP){
 }
 initUI();
 })();
+
+
