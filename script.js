@@ -170,6 +170,7 @@ var Auth=(function(){
       for(k in (d.seen||{})){var s=o.seen[k]||[];(d.seen[k]||[]).forEach(function(x){if(s.indexOf(x)<0)s.push(x)});o.seen[k]=s.slice(-300)}
       for(k in (d.speak||{}))if(!o.speak[k]||(d.speak[k].score>o.speak[k].score))o.speak[k]=d.speak[k];
       for(k in (d.certs||{}))if(!o.certs[k])o.certs[k]=d.certs[k];
+      if((d.avatarT||0)>(o.avatarT||0)){o.avatarT=d.avatarT;o.avatar=d.avatar||''}
     });
     o.hist.sort(function(x,y){return (x.t||0)-(y.t||0)});
     o.hist=o.hist.slice(-60);
@@ -181,15 +182,31 @@ var Auth=(function(){
     var go=function(){
       if(!cur)return;
       var d=jget('sa-data:'+cur.email,null);
-      if(d)call('PUT','/api/progress',d).catch(function(){});
+      if(!d)return;
+      call('PUT','/api/progress',d).then(function(r){
+        if(r.status>=400&&d.avatar){var s={},k;for(k in d)if(k!=='avatar'&&k!=='avatarT')s[k]=d[k];call('PUT','/api/progress',s).catch(function(){})}
+      }).catch(function(){});
     };
     if(now)go();else pushT=setTimeout(go,1500);
+  }
+  /* profile picture: the newest one (this device or the server) wins */
+  function syncAvatar(m){
+    if(!cur)return;
+    var key='sa-avatar:'+cur.email,loc=null;
+    try{loc=localStorage.getItem(key)}catch(e){}
+    if(loc&&!m.avatarT){m.avatar=loc;m.avatarT=Date.now();return}   /* picture saved before sync existed: upload it */
+    if(!m.avatarT)return;
+    var nw=m.avatar||null;
+    if((loc||null)===nw)return;
+    try{if(nw)localStorage.setItem(key,nw);else localStorage.removeItem(key)}catch(e){return}
+    document.dispatchEvent(new Event('sa-auth'));
   }
   function pull(){
     if(!cur)return Promise.resolve();
     return call('GET','/api/progress').then(function(r){
       if(r.status!==200||!cur)return;
       var m=merge(jget('sa-data:'+cur.email,null),r.data);
+      syncAvatar(m);
       jset('sa-data:'+cur.email,m);
       push(true);
     }).catch(function(){});
@@ -234,11 +251,42 @@ var Auth=(function(){
     },
     data:function(){var d=jget('sa-data:'+(cur?cur.email:'guest'),null)||{};d.best=d.best||{};d.hist=d.hist||[];d.seen=d.seen||{};d.speak=d.speak||{};d.certs=d.certs||{};return d},
     save:function(d){jset('sa-data:'+(cur?cur.email:'guest'),d);push(false)},
-    record:function(pg,p){var d=api.data();if(p>(d.best[pg]||0))d.best[pg]=p;d.hist.push({page:pg,pct:p,t:Date.now()});if(d.hist.length>60)d.hist=d.hist.slice(-60);api.save(d)}
+    record:function(pg,p){var d=api.data();if(p>(d.best[pg]||0))d.best[pg]=p;d.hist.push({page:pg,pct:p,t:Date.now()});if(d.hist.length>60)d.hist=d.hist.slice(-60);api.save(d)},
+    /* save (or remove, with '') the profile picture here and on the server */
+    setAvatar:function(url){
+      if(!cur)return false;
+      var key='sa-avatar:'+cur.email;
+      try{if(url)localStorage.setItem(key,url);else localStorage.removeItem(key)}catch(e){return false}
+      var d=api.data();d.avatar=url||'';d.avatarT=Date.now();
+      jset('sa-data:'+cur.email,d);push(true);return true;
+    }
   };
   return api;
 })();
 Auth.init();
+window.SAAuth=Auth;
+
+/* ---- Certificate register: tell the server about every certificate (retries, and remembers if you were offline) ---- */
+function certQueue(){try{return JSON.parse(localStorage.getItem('sa-cert-queue')||'[]')}catch(e){return []}}
+function saveQueue(q){try{localStorage.setItem('sa-cert-queue',JSON.stringify(q))}catch(e){}}
+function regCert(no,rec){
+  var url='/api/certs/'+encodeURIComponent(no);
+  var attempt=function(n){
+    var wait=function(){return new Promise(function(res){setTimeout(res,1200*(n+1))}).then(function(){return attempt(n+1)})};
+    return fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)}).then(function(r){
+      if(r.ok||r.status===409)return true;
+      return (n<2&&r.status>=500)?wait():false;
+    },function(){return n<2?wait():false});
+  };
+  return attempt(0).then(function(ok){
+    var q=certQueue().filter(function(x){return x.no!==no});
+    if(!ok)q.push({no:no,rec:rec});
+    saveQueue(q);return ok;
+  });
+}
+function flushCerts(){certQueue().forEach(function(x){regCert(x.no,x.rec)})}
+window.addEventListener('online',flushCerts);
+setTimeout(flushCerts,2500);
 
 /* ---- Login window ---- */
 function closeAuth(){var m=document.getElementById('auth');if(m)m.remove();document.body.classList.remove('modal-open')}
@@ -510,17 +558,17 @@ if(qb&&QP){
     var p=Math.round(sc/Q.length*100),g=grade(p),d=new Date(),dat=Auth.data();
     var ds=d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
     var no=certId(lvlCode,d);
-    dat.certs[page]={no:no,date:ds,pct:p};Auth.save(dat);
     var sp=dat.speak[page],spBox=sp?'<div><b>'+sp.score+'%</b><span>Speaking test</span></div>':'';
+    dat.certs[page]={no:no,date:ds,pct:p,name:name,m:sc,qn:Q.length};if(sp)dat.certs[page].s=sp.score;Auth.save(dat);
     /* record that goes in the register and in the QR link */
     var rec={n:name,c:lvlCode+' · '+lvlName,p:p,g:g[1],d:ds};if(sp)rec.s=sp.score;
     var vurl=new URL('verify.html',SITE_URL||location.href);
     vurl.search='?id='+encodeURIComponent(no);
-    fetch(CERT_API+encodeURIComponent(no),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)}).catch(function(){});
+    regCert(no,rec).then(function(ok){var s=document.getElementById('creg');if(s)s.textContent=ok?'✓ Registered for online verification (the QR code works).':'⚠ Could not register online yet. It will retry by itself when you are online.'});
     if(!document.getElementById('cqrcss')){var st=document.createElement('style');st.id='cqrcss';st.textContent='.cqrbox{display:flex;flex-direction:column;align-items:center;gap:.2rem;font-size:.7rem}#cqr{background:#fff;padding:4px;line-height:0}#cqr svg{display:block;width:84px;height:84px}';document.head.appendChild(st)}
     var ov=document.getElementById('cert');
     if(!ov){ov=document.createElement('div');ov.id='cert';document.body.appendChild(ov)}
-    ov.innerHTML='<div class="cert-card" role="dialog" aria-modal="true" aria-label="Certificate of completion"><div class="cert-wrap" id="cwrap"><div class="certificate a4"><div class="c-top"><div class="orn" aria-hidden="true">✦ ✦ ✦</div><p class="csmall">Spoken Saudi Arabic</p><h2 class="ct">Certificate of Completion</h2><p class="ca ar" lang="ar">شهادة إتمام</p></div><div class="c-mid"><p class="csmall">This certifies that</p><p class="cn">'+esc(name)+'</p><p class="csmall">has successfully completed the level</p><p class="cl">'+esc(lvlCode)+' · '+esc(lvlName)+'</p><div class="cm"><div><b>'+sc+' / '+Q.length+'</b><span>Quiz marks</span></div><div><b>'+p+'%</b><span>Score</span></div><div><b>'+g[1]+'</b><span>Grade · '+g[2]+'</span></div>'+spBox+'</div></div><div class="cfoot"><div><b>'+ds+'</b><span>Date</span></div><div class="seal" aria-hidden="true">'+esc(lvlCode)+'</div><div><b>'+no+'</b><span>Certificate no.</span></div><div class="cqrbox"><div id="cqr"></div><span>Scan to verify</span></div></div></div></div><div class="cert-actions"><button type="button" class="qgo" id="cprint">Print or save as PDF (A4)</button><button type="button" class="qgo alt" id="cclose">Close</button></div></div>';
+    ov.innerHTML='<div class="cert-card" role="dialog" aria-modal="true" aria-label="Certificate of completion"><div class="cert-wrap" id="cwrap"><div class="certificate a4"><div class="c-top"><div class="orn" aria-hidden="true">✦ ✦ ✦</div><p class="csmall">Spoken Saudi Arabic</p><h2 class="ct">Certificate of Completion</h2><p class="ca ar" lang="ar">شهادة إتمام</p></div><div class="c-mid"><p class="csmall">This certifies that</p><p class="cn">'+esc(name)+'</p><p class="csmall">has successfully completed the level</p><p class="cl">'+esc(lvlCode)+' · '+esc(lvlName)+'</p><div class="cm"><div><b>'+sc+' / '+Q.length+'</b><span>Quiz marks</span></div><div><b>'+p+'%</b><span>Score</span></div><div><b>'+g[1]+'</b><span>Grade · '+g[2]+'</span></div>'+spBox+'</div></div><div class="cfoot"><div><b>'+ds+'</b><span>Date</span></div><div class="seal" aria-hidden="true">'+esc(lvlCode)+'</div><div><b>'+no+'</b><span>Certificate no.</span></div><div class="cqrbox"><div id="cqr"></div><span>Scan to verify</span></div></div></div></div><div class="cert-actions"><button type="button" class="qgo" id="cprint">Print or save as PDF (A4)</button><button type="button" class="qgo alt" id="cclose">Close</button><span id="creg" role="status" style="flex:0 0 100%;text-align:center;color:#fff;font-weight:700">Registering for online verification…</span></div></div>';
     document.body.classList.add('cert-open');fitCert();applyFmt(ov);confetti();
     loadQR(function(){
       var h=document.getElementById('cqr');if(!h)return;

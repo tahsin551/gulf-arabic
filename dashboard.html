@@ -64,6 +64,10 @@
 .ccard .cc-b{display:flex;gap:.4rem;justify-content:center;flex-wrap:wrap;margin-top:.7rem}
 .ccard .dbtn{padding:.3rem .65rem;font-size:.82rem}
 .ccard .dbtn.ghost{color:#1d2b24;border-color:#c9d3cc}
+.ccard .cc-r{font-size:.82rem;margin:.35rem 0 0;color:#51635a;min-height:1.1rem}
+.ccard .cc-r.ok{color:#0f6b5c;font-weight:700}
+.ccard .cc-r.warn{color:#b45309;font-weight:700}
+.ccard .cc-r .dbtn{padding:.15rem .55rem;font-size:.78rem;margin-left:.3rem}
 .empty{text-align:center;padding:1.2rem 0}
 .empty .big{font-size:2.6rem;display:block;animation:dPop .7s both}
 
@@ -269,7 +273,7 @@ function render(quiet){
     html+='<div class="certs">';
     certs.forEach(function(l,k){
       var c=d.certs[l[0]],g=grade(c.pct),sp=d.speak[l[0]];
-      html+='<article class="ccard" style="--i:'+k+'"><p class="cc-t">Certificate of Completion</p><p class="cc-l">'+esc(l[1]+' · '+l[2])+'</p><p class="cc-n">'+esc(u?u.name:'')+'</p><p class="cc-m">Score '+c.pct+'% · Grade '+g[1]+(sp?' · Speaking '+sp.score+'%':'')+'</p><p class="cc-d">'+esc(c.date)+' · '+esc(c.no)+'</p>'+
+      html+='<article class="ccard" style="--i:'+k+'"><p class="cc-t">Certificate of Completion</p><p class="cc-l">'+esc(l[1]+' · '+l[2])+'</p><p class="cc-n">'+esc(c.name||(u?u.name:''))+'</p><p class="cc-m">Score '+c.pct+'% · Grade '+g[1]+(sp?' · Speaking '+sp.score+'%':'')+'</p><p class="cc-d">'+esc(c.date)+' · '+esc(c.no)+'</p><p class="cc-r" data-regfor="'+esc(c.no)+'" data-key="'+l[0]+'"></p>'+
         '<div class="cc-b"><button type="button" class="dbtn" data-view="'+l[0]+'">View / print (A4)</button><button type="button" class="dbtn ghost" data-copy="'+esc(c.no)+'">Copy number</button><a class="dbtn ghost" href="verify.html?id='+encodeURIComponent(c.no)+'">Verify</a></div></article>';
     });
     html+='</div>';
@@ -285,6 +289,7 @@ function render(quiet){
 
   main.innerHTML=html;
   paintChip();
+  paintReg();checkRegs();
   animate(quiet);
 }
 
@@ -317,9 +322,9 @@ function toAvatar(file,cb){
     var im=new Image();
     im.onload=function(){
       var s=Math.min(im.width,im.height),c=document.createElement('canvas');
-      c.width=c.height=256;
-      c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);
-      cb(c.toDataURL('image/jpeg',.86));
+      c.width=c.height=160;
+      c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,160,160);
+      cb(c.toDataURL('image/jpeg',.74));
     };
     im.onerror=function(){cb(null)};
     im.src=fr.result;
@@ -335,10 +340,13 @@ function setPhoto(file){
   say('Saving…');
   toAvatar(file,function(url){
     if(!url){say('This picture could not be read. Try a JPG or PNG.',true);return}
-    try{localStorage.setItem('sa-avatar:'+u.email,url)}catch(e){say('Could not save the picture on this device.',true);return}
+    var ok=false;
+    if(window.SAAuth&&SAAuth.setAvatar)ok=SAAuth.setAvatar(url);
+    else{try{localStorage.setItem('sa-avatar:'+u.email,url);ok=true}catch(e){}}
+    if(!ok){say('Could not save the picture.',true);return}
     render(true);
     document.dispatchEvent(new Event('sa-auth'));
-    say('Photo saved on this device.');
+    say('Photo saved. Your other devices will show it the next time they open the site.');
   });
 }
 
@@ -353,11 +361,11 @@ function closeCert(){var o=document.getElementById('dcert');if(o)o.remove();docu
 function showCert(key){
   var u=me(),d=view(),c=d.certs[key],l=LV.filter(function(v){return v[0]===key})[0];
   if(!u||!c||!l)return;
-  var g=grade(c.pct),sp=d.speak[key],marks=Math.round(c.pct*QN/100);
+  var g=grade(c.pct),sp=c.s!=null?{score:c.s}:d.speak[key],qn=c.qn||QN,marks=c.m!=null?c.m:Math.round(c.pct*qn/100);
   var vurl=new URL('verify.html',location.href);vurl.search='?id='+encodeURIComponent(c.no);
   closeCert();
   var o=document.createElement('div');o.id='dcert';
-  o.innerHTML='<div role="dialog" aria-modal="true" aria-label="Certificate of completion"><div class="dc-wrap" id="dcw"><div class="dc-sheet"><div><div class="orn" aria-hidden="true">✦ ✦ ✦</div><p class="sm">Spoken Saudi Arabic</p><h2 class="ct">Certificate of Completion</h2><p class="ca" lang="ar">شهادة إتمام</p></div><div><p class="sm">This certifies that</p><p class="cn">'+esc(u.name)+'</p><p class="sm">has successfully completed the level</p><p class="cl">'+esc(l[1]+' · '+l[2])+'</p><div class="cm"><div><b>'+marks+' / '+QN+'</b><span>Quiz marks</span></div><div><b>'+c.pct+'%</b><span>Score</span></div><div><b>'+g[1]+'</b><span>Grade · '+g[2]+'</span></div>'+(sp?'<div><b>'+sp.score+'%</b><span>Speaking test</span></div>':'')+'</div></div><div class="cf"><div><b>'+esc(c.date)+'</b><span>Date</span></div><div class="seal" aria-hidden="true">'+l[1]+'</div><div><b>'+esc(c.no)+'</b><span>Certificate no.</span></div><div class="qr"><div id="dqr"></div><span>Scan to verify</span></div></div></div></div><div class="dc-act"><button type="button" class="dbtn" id="dprint">Print or save as PDF (A4)</button><button type="button" class="dbtn ghost" id="dclose" style="background:#fffdf6;color:#1d2b24">Close</button></div></div>';
+  o.innerHTML='<div role="dialog" aria-modal="true" aria-label="Certificate of completion"><div class="dc-wrap" id="dcw"><div class="dc-sheet"><div><div class="orn" aria-hidden="true">✦ ✦ ✦</div><p class="sm">Spoken Saudi Arabic</p><h2 class="ct">Certificate of Completion</h2><p class="ca" lang="ar">شهادة إتمام</p></div><div><p class="sm">This certifies that</p><p class="cn">'+esc(c.name||u.name)+'</p><p class="sm">has successfully completed the level</p><p class="cl">'+esc(l[1]+' · '+l[2])+'</p><div class="cm"><div><b>'+marks+' / '+qn+'</b><span>Quiz marks</span></div><div><b>'+c.pct+'%</b><span>Score</span></div><div><b>'+g[1]+'</b><span>Grade · '+g[2]+'</span></div>'+(sp?'<div><b>'+sp.score+'%</b><span>Speaking test</span></div>':'')+'</div></div><div class="cf"><div><b>'+esc(c.date)+'</b><span>Date</span></div><div class="seal" aria-hidden="true">'+l[1]+'</div><div><b>'+esc(c.no)+'</b><span>Certificate no.</span></div><div class="qr"><div id="dqr"></div><span>Scan to verify</span></div></div></div></div><div class="dc-act"><button type="button" class="dbtn" id="dprint">Print or save as PDF (A4)</button><button type="button" class="dbtn ghost" id="dclose" style="background:#fffdf6;color:#1d2b24">Close</button></div></div>';
   document.body.appendChild(o);document.body.classList.add('dcert-open');fit();
   loadQR(function(){
     var h=document.getElementById('dqr');if(!h)return;
@@ -368,12 +376,50 @@ function showCert(key){
 }
 window.addEventListener('resize',fit);
 
+/* ---------- is the certificate registered online? (the QR code needs this) ---------- */
+var regState={};
+function certRec(key){
+  var u=me(),d=view(),c=d.certs[key],l=LV.filter(function(v){return v[0]===key})[0];
+  if(!u||!c||!l)return null;
+  var rec={n:c.name||u.name,c:l[1]+' · '+l[2],p:c.pct,g:grade(c.pct)[1],d:c.date};
+  var s=c.s!=null?c.s:(d.speak[key]?d.speak[key].score:null);if(s!=null)rec.s=s;
+  return rec;
+}
+function paintReg(){
+  main.querySelectorAll('.cc-r').forEach(function(el){
+    var st=regState[el.getAttribute('data-regfor')];
+    if(st==='ok'){el.className='cc-r ok';el.textContent='✓ Registered online (QR verified)'}
+    else if(st==='missing'){el.className='cc-r warn';el.innerHTML='⚠ Not registered online yet <button type="button" class="dbtn" data-fix="'+el.getAttribute('data-key')+'">Fix now</button>'}
+    else if(st==='fixing'){el.className='cc-r';el.textContent='Registering…'}
+    else if(st==='failed'){el.className='cc-r warn';el.innerHTML='⚠ Could not register. Check your internet and <button type="button" class="dbtn" data-fix="'+el.getAttribute('data-key')+'">try again</button>'}
+    else{el.className='cc-r';el.textContent=st==='checking'?'Checking online status…':''}
+  });
+}
+function checkRegs(){
+  var d=view();
+  LV.forEach(function(l){
+    var c=d.certs[l[0]];if(!c||regState[c.no])return;
+    regState[c.no]='checking';
+    fetch('/api/certs/'+encodeURIComponent(c.no),{cache:'no-store'}).then(function(r){
+      regState[c.no]=r.status===404?'missing':(r.ok?'ok':'unknown');paintReg();
+    }).catch(function(){regState[c.no]='unknown';paintReg()});
+  });
+}
+function fixReg(key){
+  var d=view(),c=d.certs[key],rec=certRec(key);if(!c||!rec)return;
+  regState[c.no]='fixing';paintReg();
+  fetch('/api/certs/'+encodeURIComponent(c.no),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)})
+    .then(function(r){regState[c.no]=(r.ok||r.status===409)?'ok':'failed';paintReg()})
+    .catch(function(){regState[c.no]='failed';paintReg()});
+}
+
 /* ---------- events ---------- */
 main.addEventListener('click',function(e){
   var t=e.target.closest('button');if(!t)return;
   if(t.id==='dpick'||t.id==='dpick2'){document.getElementById('dfile').click();return}
-  if(t.id==='drem'){var u=me();if(u){try{localStorage.removeItem('sa-avatar:'+u.email)}catch(x){}render(true);document.dispatchEvent(new Event('sa-auth'))}return}
+  if(t.id==='drem'){var u=me();if(u){if(window.SAAuth&&SAAuth.setAvatar)SAAuth.setAvatar('');else{try{localStorage.removeItem('sa-avatar:'+u.email)}catch(x){}}render(true);document.dispatchEvent(new Event('sa-auth'))}return}
   if(t.id==='dlogin'){var a=document.getElementById('acct');if(a)a.click();return}
+  if(t.dataset.fix){fixReg(t.dataset.fix);return}
   if(t.dataset.view){showCert(t.dataset.view);return}
   if(t.dataset.copy){
     var v=t.dataset.copy,done=function(){t.textContent='Copied ✓';setTimeout(function(){t.textContent='Copy number'},1500)};
