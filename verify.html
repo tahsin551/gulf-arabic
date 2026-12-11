@@ -16,21 +16,50 @@
 .vbox dt{color:var(--muted,#666)}
 .vbox dd{margin:0;font-weight:700;overflow-wrap:anywhere}
 .vnote{color:var(--muted,#666);font-size:.92rem;margin-top:1rem}
+
+/* Manual check form */
+.vform{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0 1.25rem}
+.vform label{flex:1 0 100%;font-weight:700}
+.vform input{flex:1 1 12rem;min-width:0;padding:.7rem .9rem;font:inherit;border-radius:.6rem;border:1px solid var(--line,#ccc);background:#fff;color:inherit}
+.vform input:focus-visible,.vform button:focus-visible{outline:3px solid #2b7fff;outline-offset:2px}
+.vform button{padding:.7rem 1.2rem;font:inherit;font-weight:700;border-radius:.6rem;border:0;cursor:pointer;background:#0b5e44;color:#fff}
+.vform button:disabled{opacity:.6;cursor:wait}
+#vresult:empty{display:none}
+@media (prefers-color-scheme: dark){
+  .vform input{background:rgba(255,255,255,.08)}
+}
 </style>
 </head>
 <body class="pg-level" data-page="verify">
 <div class="wrap">
   <header><a href="index.html">&larr; Back to home</a></header>
-  <div class="vbox" id="v" aria-live="polite"><h1>Verify a certificate</h1><p>Checking…</p></div>
+
+  <div class="vbox">
+    <h1>Verify a certificate</h1>
+    <p class="vnote" style="margin-top:0">Type the certificate number, or scan the QR code on the certificate.</p>
+
+    <form class="vform" id="vform" autocomplete="off">
+      <label for="vid">Certificate number</label>
+      <input id="vid" name="id" type="text" inputmode="text" placeholder="Enter the number on your certificate"
+             autocapitalize="characters" spellcheck="false" required>
+      <button type="submit" id="vbtn">Check</button>
+    </form>
+
+    <div id="vresult" aria-live="polite"></div>
+  </div>
+
   <footer><p class="copy">&copy; 2024&ndash;2026 abdulthedesigner6. All rights reserved.</p></footer>
 </div>
 <script>
 (function(){
-  var box = document.getElementById('v');
-  var id = (new URLSearchParams(location.search).get('id') || '').trim();
+  var form = document.getElementById('vform');
+  var input = document.getElementById('vid');
+  var btn = document.getElementById('vbtn');
+  var out = document.getElementById('vresult');
 
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-  function show(cls, label, o, note){
+
+  function show(cls, label, o, id, note){
     var rows = o ? '<dl>'+
       '<dt>Name</dt><dd>'+esc(o.n)+'</dd>'+
       '<dt>Level</dt><dd>'+esc(o.c)+'</dd>'+
@@ -38,22 +67,58 @@
       (o.s!=null?'<dt>Speaking</dt><dd>'+esc(o.s)+'%</dd>':'')+
       '<dt>Date</dt><dd>'+esc(o.d)+'</dd>'+
       '<dt>Certificate no.</dt><dd>'+esc(id)+'</dd></dl>' : '';
-    box.innerHTML = '<h1>Verify a certificate</h1><span class="vstat '+cls+'">'+label+'</span>'+rows+'<p class="vnote">'+note+'</p>';
+    out.innerHTML = '<span class="vstat '+cls+'">'+label+'</span>'+rows+'<p class="vnote">'+note+'</p>';
   }
 
-  if(!id){ show('vbad','No certificate number',null,'Scan the QR code on a certificate to open this page.'); return; }
+  var token = 0; // ignore old answers if the user checks again quickly
 
-  fetch('/api/certs/' + encodeURIComponent(id), {cache:'no-store'})
-    .then(function(r){
-      if(r.status===404) return null;
-      if(!r.ok) throw new Error('bad');
-      return r.json();
-    })
-    .then(function(o){
-      if(!o) show('vbad','Not found',null,'No certificate with this number is in our register. It may be fake or mistyped.');
-      else show('vok','Valid certificate',o,'This certificate is in the Spoken Saudi Arabic register.');
-    })
-    .catch(function(){ show('vbad','Could not reach the register',null,'Check your internet and try again.'); });
+  function check(id){
+    id = (id || '').trim();
+    if(!id){
+      show('vbad','No certificate number',null,'','Please type a certificate number and press Check.');
+      input.focus();
+      return;
+    }
+
+    var my = ++token;
+    btn.disabled = true;
+    out.innerHTML = '<p class="vnote">Checking…</p>';
+
+    fetch('/api/certs/' + encodeURIComponent(id), {cache:'no-store'})
+      .then(function(r){
+        if(r.status===404) return null;
+        if(!r.ok) throw new Error('bad');
+        return r.json();
+      })
+      .then(function(o){
+        if(my!==token) return;
+        if(!o) show('vbad','Not found',null,id,'No certificate with this number is in our register. It may be fake or mistyped.');
+        else show('vok','Valid certificate',o,id,'This certificate is in the Spoken Saudi Arabic register.');
+      })
+      .catch(function(){
+        if(my!==token) return;
+        show('vbad','Could not reach the register',null,id,'Check your internet and try again.');
+      })
+      .then(function(){ if(my===token) btn.disabled = false; });
+  }
+
+  // Manual check
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var id = input.value.trim();
+    check(id);
+    // Keep the address bar in sync so the result can be shared
+    if(id && window.history && history.replaceState){
+      try{ history.replaceState(null, '', '?id=' + encodeURIComponent(id)); }catch(_){}
+    }
+  });
+
+  // QR code / shared link: ?id=... checks automatically
+  var qid = (new URLSearchParams(location.search).get('id') || '').trim();
+  if(qid){
+    input.value = qid;
+    check(qid);
+  }
 })();
 </script>
 </body>
