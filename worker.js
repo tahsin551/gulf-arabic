@@ -187,6 +187,17 @@ async function handleMe(request, env) {
 
 /* ---------- progress (marks, certificates and the profile picture) ---------- */
 
+/* When was this certificate made?
+   New certificates have a time stamp "t". Older ones have no "t", so we read the date inside the certificate number,
+   for example SA-B1-20261211-AB12CD34 means 11 December 2026. */
+function certTime(c) {
+  if (!c || typeof c !== 'object') return 0;
+  const t = Number(c.t);
+  if (t > 0) return t;
+  const m = /-(\d{4})(\d{2})(\d{2})-/.exec(String(c.no || ''));
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : 0;
+}
+
 /* Combine what the server already has with what a device sends, so one device can never erase another's marks or certificates. */
 function mergeProgress(old, inc) {
   const o = { best: {}, hist: [], seen: {}, speak: {}, certs: {} };
@@ -220,10 +231,7 @@ function mergeProgress(old, inc) {
     const a = oldC[k], b = incC[k];
     if (!a) o.certs[k] = b;
     else if (!b) o.certs[k] = a;
-    else {
-      const ta = Number(a.t) || 0, tb = Number(b.t) || 0;
-      o.certs[k] = tb >= ta ? b : a;
-    }
+    else o.certs[k] = certTime(b) >= certTime(a) ? b : a;
   }
   return o;
 }
