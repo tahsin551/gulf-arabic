@@ -12,21 +12,36 @@
 
   /* ---------- Tahsu's face (the robot picture) ---------- */
   var IMG = window.TAHSU_IMG || 'tahsu.png';            // keep tahsu.png next to your pages
+  function spark(c) {
+    return '<svg class="tz-sp ' + c + '" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#tzg)" d="M12 0C12 6.6 17.4 12 24 12C17.4 12 12 17.4 12 24C12 17.4 6.6 12 0 12C6.6 12 12 6.6 12 0Z"/></svg>';
+  }
   function face(cls) { return '<img class="tz-img ' + (cls || '') + '" src="' + IMG + '" alt="" draggable="false">'; }
 
   /* ---------- styles ---------- */
   var css = '' +
     '.hl-btn,.hl-panel{display:none!important}' +   // Tahsu replaces the small tips button
-    '.tz-btn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:800;display:flex;align-items:center;gap:.45rem;font:inherit;font-weight:700;font-size:.95rem;padding:.7rem 1.05rem;border:0;border-radius:999px;background:var(--green,#0b6b4f);color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.28);cursor:pointer}' +
+    '.tz-btn{position:fixed;right:14px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:800;display:flex;flex-direction:column;align-items:center;gap:0;font:inherit;padding:14px 6px 0;border:0;background:none;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    '.tz-btn:focus-visible{outline:2px solid #4285f4;outline-offset:2px;border-radius:12px}' +
+    '.tz-stage{position:relative;display:block;line-height:0}' +
+    '.tz-name{margin-top:-2px;font-weight:800;font-size:.95rem;letter-spacing:.02em;background:linear-gradient(90deg,#4285f4,#9b72cb,#d96570);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}' +
+    '.tz-sp{position:absolute;width:22px;height:22px;pointer-events:none;filter:drop-shadow(0 0 4px rgba(155,114,203,.75));transform-origin:center;animation:tzs 2.4s ease-in-out infinite}' +
+    '.tz-sp.s1{width:26px;height:26px;top:-16px;left:52%}' +
+    '.tz-sp.s2{width:15px;height:15px;top:-6px;left:6%;animation-delay:.8s}' +
+    '.tz-sp.s3{width:11px;height:11px;top:-18px;left:18%;animation-delay:1.5s}' +
+    '@keyframes tzs{0%,100%{transform:scale(.5) rotate(0deg);opacity:.35}50%{transform:scale(1.1) rotate(35deg);opacity:1}}' +
+    '@media (prefers-reduced-motion:reduce){.tz-sp{animation:none;opacity:.9}}' +
     '.tz-img{display:block;width:auto;object-fit:contain;-webkit-user-drag:none;user-select:none}' +
-    '.tz-btn .tz-img{height:48px;margin:-12px 0 -12px -8px;animation:tzf 3s ease-in-out infinite}' +
+    '.tz-btn .tz-img{height:68px;animation:tzf 3s ease-in-out infinite;filter:drop-shadow(0 6px 6px rgba(0,0,0,.22))}' +
+    '.tz-head .face{position:relative}' +
     '.tz-head .tz-img{height:44px;margin:-4px 0}' +
+    '.tz-head .tz-sp.s1{width:15px;height:15px;top:-8px;left:48%}' +
+    '.tz-head .tz-sp.s2{width:9px;height:9px;top:-2px;left:2%}' +
     '.tz-av .tz-img{height:32px}' +
     '@keyframes tzf{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}' +
     '@media (prefers-reduced-motion:reduce){.tz-btn .tz-img{animation:none}}' +
-    '.tz-btn .dot{width:9px;height:9px;border-radius:50%;background:#ffc240;display:none}' +
+    '.tz-btn .dot{position:absolute;top:10px;right:2px;width:12px;height:12px;border-radius:50%;background:#ffc240;border:2px solid #fff;display:none}' +
     '.tz-btn.new .dot{display:inline-block}' +
-    '.tz-panel{position:fixed;right:16px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:800;width:min(410px,calc(100vw - 32px));height:min(600px,76vh);display:flex;flex-direction:column;background:Canvas;color:CanvasText;border:1px solid rgba(128,128,128,.4);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.3);overflow:hidden}' +
+    '.tz-panel{position:fixed;right:16px;bottom:calc(118px + env(safe-area-inset-bottom,0px));z-index:800;width:min(410px,calc(100vw - 32px));height:min(600px,76vh);display:flex;flex-direction:column;background:Canvas;color:CanvasText;border:1px solid rgba(128,128,128,.4);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.3);overflow:hidden}' +
     '.tz-panel[hidden]{display:none}' +
     '.tz-head{display:flex;align-items:center;gap:.6rem;padding:.7rem .9rem;background:var(--green,#0b6b4f);color:#fff}' +
     '.tz-head .face{font-size:1.6rem;line-height:1}' +
@@ -74,7 +89,7 @@
     '.tz-typing span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:currentColor;opacity:.4;animation:tzb 1s infinite}' +
     '.tz-typing span:nth-child(2){animation-delay:.15s}.tz-typing span:nth-child(3){animation-delay:.3s}' +
     '@keyframes tzb{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-4px);opacity:1}}' +
-    '@media (max-width:640px){.tz-panel{right:8px;left:8px;width:auto;height:min(76vh,600px);bottom:calc(70px + env(safe-area-inset-bottom,0px))}}';
+    '@media (max-width:640px){.tz-panel{right:8px;left:8px;width:auto;height:min(70vh,600px);bottom:calc(114px + env(safe-area-inset-bottom,0px))}}';
   var st = document.createElement('style');
   st.textContent = css;
   document.head.appendChild(st);
@@ -103,12 +118,13 @@
   /* ---------- interface ---------- */
   var btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tz-btn'; btn.setAttribute('aria-expanded', 'false');
-  btn.innerHTML = face() + ' Tahsu<span class="dot"></span>';
+  btn.setAttribute('aria-label', 'Open Tahsu, your learning assistant');
+  btn.innerHTML = '<span class="tz-stage">' + spark('s1') + spark('s2') + spark('s3') + face() + '</span><span class="tz-name">Tahsu</span><span class="dot"></span>';
   var panel = document.createElement('div');
   panel.className = 'tz-panel'; panel.hidden = true;
   panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Tahsu, your learning assistant');
   panel.innerHTML =
-    '<div class="tz-head"><span class="face" aria-hidden="true">' + face() + '</span><div><b>Tahsu</b><small>Your Arabic learning buddy</small></div><span class="sp"></span>' +
+    '<div class="tz-head"><span class="face" aria-hidden="true">' + spark('s1') + spark('s2') + face() + '</span><div><b>Tahsu</b><small>Your Arabic learning buddy</small></div><span class="sp"></span>' +
     '<button type="button" class="tz-hb" data-a="clear" title="Clear chat" aria-label="Clear chat">🗑</button>' +
     '<button type="button" class="tz-hb" data-a="close" title="Close" aria-label="Close">✕</button></div>' +
     '<div class="tz-msgs" aria-live="polite"></div>' +
@@ -120,6 +136,9 @@
       '<button type="button" class="tz-b" data-a="say" data-s="Pronunciation">🗣 Sounds</button>' +
       '<button type="button" class="tz-b" data-a="say" data-s="My progress">📈 Progress</button></div>' +
     '<form class="tz-form"><input class="tz-in" type="text" placeholder="Ask Tahsu… e.g. what does water mean?" autocomplete="off" spellcheck="false" aria-label="Message Tahsu"><button class="tz-send" type="submit">Send</button></form>';
+  var defs = document.createElement('div');
+  defs.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="tzg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285f4"/><stop offset=".55" stop-color="#9b72cb"/><stop offset="1" stop-color="#d96570"/></linearGradient></defs></svg>';
+  document.body.appendChild(defs.firstChild);
   document.body.appendChild(btn); document.body.appendChild(panel);
   var msgs = panel.querySelector('.tz-msgs'), input = panel.querySelector('.tz-in'), form = panel.querySelector('.tz-form');
 
