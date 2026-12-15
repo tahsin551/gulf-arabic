@@ -323,6 +323,7 @@
   function start() {
     getIndex().then(function (list) {
       items = list; prep(); ready = true;
+      window.__ssApi = { search: search, get items() { return items; } };
       showPod();
       if (html.classList.contains('ss-on')) render();
     });
