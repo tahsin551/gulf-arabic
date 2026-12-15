@@ -10,10 +10,20 @@
   var HIST_KEY = 'ss_tahsu_hist', OPEN_KEY = 'ss_tahsu_open', STAT_KEY = 'ss_tahsu_stats',
       KNOWN_KEY = 'ss_known_v1', HL_KEY = 'ss_hl';
 
+  /* ---------- Tahsu's face (the robot picture) ---------- */
+  var IMG = window.TAHSU_IMG || 'tahsu.png';            // keep tahsu.png next to your pages
+  function face(cls) { return '<img class="tz-img ' + (cls || '') + '" src="' + IMG + '" alt="" draggable="false">'; }
+
   /* ---------- styles ---------- */
   var css = '' +
     '.hl-btn,.hl-panel{display:none!important}' +   // Tahsu replaces the small tips button
     '.tz-btn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:800;display:flex;align-items:center;gap:.45rem;font:inherit;font-weight:700;font-size:.95rem;padding:.7rem 1.05rem;border:0;border-radius:999px;background:var(--green,#0b6b4f);color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.28);cursor:pointer}' +
+    '.tz-img{display:block;width:auto;object-fit:contain;-webkit-user-drag:none;user-select:none}' +
+    '.tz-btn .tz-img{height:48px;margin:-12px 0 -12px -8px;animation:tzf 3s ease-in-out infinite}' +
+    '.tz-head .tz-img{height:44px;margin:-4px 0}' +
+    '.tz-av .tz-img{height:32px}' +
+    '@keyframes tzf{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}' +
+    '@media (prefers-reduced-motion:reduce){.tz-btn .tz-img{animation:none}}' +
     '.tz-btn .dot{width:9px;height:9px;border-radius:50%;background:#ffc240;display:none}' +
     '.tz-btn.new .dot{display:inline-block}' +
     '.tz-panel{position:fixed;right:16px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:800;width:min(410px,calc(100vw - 32px));height:min(600px,76vh);display:flex;flex-direction:column;background:Canvas;color:CanvasText;border:1px solid rgba(128,128,128,.4);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.3);overflow:hidden}' +
@@ -93,12 +103,12 @@
   /* ---------- interface ---------- */
   var btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tz-btn'; btn.setAttribute('aria-expanded', 'false');
-  btn.innerHTML = '<span aria-hidden="true">🤖</span> Tahsu<span class="dot"></span>';
+  btn.innerHTML = face() + ' Tahsu<span class="dot"></span>';
   var panel = document.createElement('div');
   panel.className = 'tz-panel'; panel.hidden = true;
   panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Tahsu, your learning assistant');
   panel.innerHTML =
-    '<div class="tz-head"><span class="face" aria-hidden="true">🤖</span><div><b>Tahsu</b><small>Your Arabic learning buddy</small></div><span class="sp"></span>' +
+    '<div class="tz-head"><span class="face" aria-hidden="true">' + face() + '</span><div><b>Tahsu</b><small>Your Arabic learning buddy</small></div><span class="sp"></span>' +
     '<button type="button" class="tz-hb" data-a="clear" title="Clear chat" aria-label="Clear chat">🗑</button>' +
     '<button type="button" class="tz-hb" data-a="close" title="Close" aria-label="Close">✕</button></div>' +
     '<div class="tz-msgs" aria-live="polite"></div>' +
@@ -117,7 +127,7 @@
   function append(from, html, old) {
     var d = document.createElement('div');
     d.className = 'tz-m ' + from + (old ? ' tz-old' : '');
-    d.innerHTML = (from === 'bot' ? '<span class="tz-av" aria-hidden="true">🤖</span>' : '') + '<div class="tz-bub">' + html + '</div>';
+    d.innerHTML = (from === 'bot' ? '<span class="tz-av" aria-hidden="true">' + face() + '</span>' : '') + '<div class="tz-bub">' + html + '</div>';
     msgs.appendChild(d); scroll();
     return d;
   }
@@ -164,6 +174,14 @@
       '<div class="tz-acts"><button type="button" class="tz-b" data-a="hear" data-r="' + r + '">🔊 Hear</button>' +
       '<button type="button" class="tz-b" data-a="tips" data-r="' + r + '">💡 Tips</button></div></div>';
   }
+
+  /* if the picture cannot load, show the robot emoji instead */
+  function imgFail(e) {
+    var t = e.target;
+    if (t && t.classList && t.classList.contains('tz-img')) t.replaceWith(document.createTextNode('🤖'));
+  }
+  btn.addEventListener('error', imgFail, true);
+  panel.addEventListener('error', imgFail, true);
 
   /* ---------- hearing and knowing ---------- */
   function hear(it) {
@@ -393,7 +411,7 @@
       chips([['🎯 Quiz me', 'Quiz me']]));
   }
 
-  var INTRO = 'Hi! I am <b>Tahsu</b> 🤖, your learning buddy. I can:<ul>' +
+  var INTRO = 'Hi! I am <b>Tahsu</b>, your learning buddy. I can:<ul>' +
     '<li>explain any word (“what does water mean?”)</li><li>teach you topics (“teach me greetings”)</li>' +
     '<li>quiz you 🎯 and track your progress</li><li>give tips for any phrase: tap a phrase on the page, then ask for tips</li></ul>What shall we do?' +
     chips([['🎯 Quiz me', 'Quiz me'], ['📖 Teach me', 'Teach me'], ['⭐ Phrase of the day', 'Phrase of the day']]);
@@ -403,7 +421,7 @@
     if (!q) return;
     if (/[\u0600-\u06FF]/.test(raw) && !/[a-z]/.test(q)) { lookup(raw); return; }
     if (/^(hi|hello|hey|hala|salam|salaam|assalam|good (morning|evening|afternoon))\b/.test(q)) { bot(pick(['Hello! 👋', 'Hi there! 😊', 'Hey! Ready to learn?']) + ' What would you like to do?' + chips([['🎯 Quiz me', 'Quiz me'], ['📖 Teach me', 'Teach me'], ['💡 Tips', 'Tips']])); return; }
-    if (/thank|shukran|thanks|thx/.test(q)) { bot(pick(['You are welcome! 😊 Keep practising.', 'Happy to help! 🤖💚', 'Anytime! You are doing great.'])); return; }
+    if (/thank|shukran|thanks|thx/.test(q)) { bot(pick(['You are welcome! 😊 Keep practising.', 'Happy to help! 💚', 'Anytime! You are doing great.'])); return; }
     if (/who are you|your name|what are you|are you (an )?ai|are you (a )?(bot|robot)/.test(q)) { bot('I am <b>Tahsu</b> 🤖, a small learning assistant that lives on this site. I work right in your browser and I know all the phrases in the A1 to C2 lessons.'); return; }
     if (/^(help|menu|options)\b|what can you do|how do you work/.test(q)) { bot(INTRO); return; }
     if (/pronunc|pronounce|hard (sound|letter)|accent|\bsounds?\b/.test(q) && !/what does|meaning/.test(q)) { pronunciation(); return; }
