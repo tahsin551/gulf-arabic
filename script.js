@@ -682,3 +682,24 @@ if(qb&&QP){
 }
 initUI();
 })();
+
+/* tahsu-loader.js — loads search, tips and Tahsu on any page, in the right order.
+   Use it in ONE of two ways:
+   A) add this line at the end of <body> on every page:   <script src="tahsu-loader.js"></script>
+   B) or paste everything below at the very END of your script.js (all pages already load it). */
+(function () {
+  if (window.__tahsuLoader) return;
+  window.__tahsuLoader = true;
+  window.TAHSU_AI_URL = window.TAHSU_AI_URL || '/api/tahsu';   // the free AI brain in your Worker
+  var V = '1';                                                  // change to 2, 3... to force browsers to reload new versions
+  var files = ['search.js', 'helper.js', 'tahsu.js'];
+  function load() {
+    files.forEach(function (f) {
+      var s = document.createElement('script');
+      s.src = f + '?v=' + V;
+      s.async = false;                                          // keep the order
+      document.body.appendChild(s);
+    });
+  }
+  if (document.body) load(); else document.addEventListener('DOMContentLoaded', load);
+})();
