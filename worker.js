@@ -427,11 +427,11 @@ function tahsuText(r) {
 async function handleTahsu(request, env) {
   if (request.method === 'GET') return json({ ok: true, name: 'tahsu-ai', ai: !!env.AI });
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+  const email = await sessionEmail(request, env);
+  if (!email) return json({ error: 'login required' }, 401);
   if (!env.AI) return json({ error: 'AI is not set up on the server yet.' }, 503);
-
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  if (tahsuTooMany(ip)) return json({ error: 'slow_down' }, 429);
-
+  if (tahsuTooMany(email)) return json({ error: 'slow_down' }, 429);
+  
   let b;
   try { b = await readJson(request, 6000); } catch (e) { return json({ error: 'bad request' }, 400); }
   let msgs = Array.isArray(b.messages) ? b.messages : [];
@@ -493,3 +493,4 @@ export default {
     }
   },
 };
+

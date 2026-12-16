@@ -691,8 +691,8 @@ initUI();
   if (window.__tahsuLoader) return;
   window.__tahsuLoader = true;
   window.TAHSU_AI_URL = window.TAHSU_AI_URL || '/api/tahsu';   // the free AI brain in your Worker
-  var V = '2';                                                  // change to 3, 4... to force browsers to reload new versions
-  var files = ['search.js', 'helper.js', 'tahsu.js', 'tahsu-voice.js'];
+    var V = '4';
+  var files = ['search.js', 'helper.js', 'tahsu.js', 'tahsu-voice.js', 'tahsu-lock.js'];
   function load() {
     files.forEach(function (f) {
       var s = document.createElement('script');

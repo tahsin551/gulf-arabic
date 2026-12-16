@@ -641,3 +641,5 @@
     if (aiOn()) { askAI(raw); return; }
     bot('Hmm 🤔 I did not understand. You can ask me things like:<ul><li>“what does water mean?”</li><li>“teach me greetings”</li><li>“quiz me”</li></ul>');
   }
+
+  
