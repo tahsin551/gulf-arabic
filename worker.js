@@ -5,7 +5,9 @@
 //   DB              D1 database            -> accounts, progress, profile pictures, certificates
 //   SESSION_SECRET  Worker secret (text)   -> signs the login cookie
 //   ASSETS          static website files
-//   AI              Workers AI binding     -> Tahsu assistant answers (free plan)
+//   AI              Workers AI binding     -> Tahsu assistant answers (free plan, used as backup)
+//   OPENROUTER_KEY  Worker secret (text)   -> optional: Tahsu uses OpenRouter first
+//   TAHSU_MODEL     variable (text)        -> optional: the OpenRouter model name
 //
 // Routes:
 //   POST /api/signup      {name,email,password}  create account + log in
@@ -378,9 +380,11 @@ async function handleCert(request, env, id) {
   return json({ error: 'method not allowed' }, 405);
 }
 
-/* ---------- Tahsu AI (free Cloudflare Workers AI) ---------- */
-// Needs a Workers AI binding named AI (see wrangler.jsonc). Free plan: if the daily free amount ends, Tahsu just uses its offline mode.
+/* ---------- Tahsu AI (OpenRouter first, free Cloudflare Workers AI as backup) ---------- */
+// OpenRouter needs the secret OPENROUTER_KEY. The backup needs a Workers AI binding named AI (see wrangler.jsonc).
+// If both fail, Tahsu just uses its offline mode.
 
+const TAHSU_OPENROUTER_MODEL = 'cognitivecomputations/dolphin-mistral-24b-venice-edition';
 const TAHSU_MODELS = [
   '@cf/google/gemma-4-26b-a4b-it',
   '@cf/zai-org/glm-4.7-flash',
@@ -426,10 +430,32 @@ function tahsuText(r) {
   return t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+// Returns '' if there is no key or OpenRouter fails, so the backup models are used.
+async function askOpenRouter(env, messages) {
+  if (!env.OPENROUTER_KEY) return '';
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + env.OPENROUTER_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: env.TAHSU_MODEL || TAHSU_OPENROUTER_MODEL,
+        messages,
+        temperature: 0.5,
+        max_tokens: TAHSU_MAX_TOKENS,
+      }),
+      signal: AbortSignal.timeout(10000), // leave time for the backup before the browser gives up
+    });
+    return r.ok ? tahsuText(await r.json()) : '';
+  } catch (e) {
+    return '';
+  }
+}
+
 async function handleTahsu(request, env) {
-  if (request.method === 'GET') return json({ ok: true, name: 'tahsu-ai', ai: !!env.AI });
+  const hasAI = !!(env.AI || env.OPENROUTER_KEY);
+  if (request.method === 'GET') return json({ ok: true, name: 'tahsu-ai', ai: hasAI });
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-  if (!env.AI) return json({ error: 'AI is not set up on the server yet.' }, 503);
+  if (!hasAI) return json({ error: 'AI is not set up on the server yet.' }, 503);
 
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (tahsuTooMany(ip)) return json({ error: 'slow_down' }, 429);
@@ -450,7 +476,11 @@ async function handleTahsu(request, env) {
   if (/^[abc][12]$/.test(String(ctx.page || ''))) system += '\nThe learner is on level ' + String(ctx.page).toUpperCase() + '. Match that level.';
 
   const messages = [{ role: 'system', content: system }, ...msgs];
-  for (const model of TAHSU_MODELS) {
+
+  const first = await askOpenRouter(env, messages);
+  if (first) return json({ reply: first.slice(0, 1800) });
+
+  for (const model of env.AI ? TAHSU_MODELS : []) {
     try {
       const out = await env.AI.run(model, { messages, max_completion_tokens: TAHSU_MAX_TOKENS, temperature: 0.5 });
       const reply = tahsuText(out);
