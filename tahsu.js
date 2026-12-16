@@ -12,18 +12,33 @@
   function aiOn() { return /^(https?:\/\/|\/(?!\/))/.test(AI_URL); }   // a full address, or a path like /api/tahsu on your own site
   var aiTurns = [], aiBusyUntil = 0;
   var STATUS = { on: '🟢 AI online', rest: '🟡 AI resting (free limit or slow network)', off: '⚪ Offline mode' };
-  function setStatus(k) {
+  function setStatus(k, why) {
     var el = document.querySelector('.tz-st');
-    if (el) el.textContent = STATUS[k] || STATUS.off;
+    if (!el) return;
+    el.textContent = STATUS[k] || STATUS.off;
+    if (why) { var w = document.createElement('small'); w.style.cssText = 'display:block;font-weight:400;opacity:.95'; w.textContent = why; el.appendChild(w); }
   }
   function checkAI() {
-    if (!aiOn()) { setStatus('off'); return; }
+    if (!aiOn()) { setStatus('off', 'Reason: the AI address is not set on this page (add window.TAHSU_AI_URL before tahsu.js).'); return; }
     var ctrl = window.AbortController ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
     fetch(AI_URL, { method: 'GET', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (d) { setStatus(d && d.ai ? 'on' : 'off'); })
-      .catch(function () { setStatus('off'); })
+      .then(function (r) {
+        if (r.status === 404) throw new Error('404');
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json().catch(function () { throw new Error('notjson'); });
+      })
+      .then(function (d) {
+        if (d && d.ai) setStatus('on');
+        else setStatus('off', 'Reason: the server is there, but the AI binding is missing. Add "ai": { "binding": "AI" } to wrangler.jsonc and deploy.');
+      })
+      .catch(function (e) {
+        var m = String(e && e.message);
+        setStatus('off', m === '404' || m === 'notjson'
+          ? 'Reason: ' + AI_URL + ' was not found. Deploy the new worker.js (npx wrangler deploy).'
+          : /^http/.test(m) ? 'Reason: the server answered with an error (' + m + ').'
+          : 'Reason: cannot reach ' + AI_URL + ' (network or wrong address).');
+      })
       .then(function () { clearTimeout(timer); });
   }
   var HIST_KEY = 'ss_tahsu_hist', OPEN_KEY = 'ss_tahsu_open', STAT_KEY = 'ss_tahsu_stats',
@@ -77,6 +92,15 @@
     '.tz-m.bot .tz-bub{background:rgba(128,128,128,.14);border-top-left-radius:4px}' +
     '.tz-m.me .tz-bub{background:var(--green,#0b6b4f);color:#fff;border-top-right-radius:4px}' +
     '.tz-old button{pointer-events:none;opacity:.45}' +
+    '.tz-old .tz-rd{pointer-events:auto;opacity:.6}' +
+    '.tz-rd{float:right;margin:0 0 0 .3rem;border:0;background:transparent;color:inherit;cursor:pointer;font-size:.85rem;opacity:.55;padding:0}' +
+    '.tz-rd:hover{opacity:1}' +
+    '.tz-mic,.tz-lang{flex:0 0 auto;font:inherit;cursor:pointer}' +
+    '.tz-mic{border:0;border-radius:999px;width:42px;font-size:1.1rem;background:rgba(11,107,79,.15);color:inherit}' +
+    '.tz-mic.rec{background:#c82828;color:#fff;animation:tzr 1s infinite}' +
+    '.tz-lang{border:1.5px solid var(--green,#0b6b4f);border-radius:999px;padding:0 .55rem;font-size:.72rem;font-weight:800;background:transparent;color:inherit}' +
+    '@keyframes tzr{50%{box-shadow:0 0 0 7px rgba(200,40,40,.22)}}' +
+    '.tz-panel.speaking .tz-head .tz-img,.tz-btn.speaking .tz-img{animation:tzf .45s ease-in-out infinite}' +
     '.tz-card{margin:.4rem 0;padding:.55rem .65rem;border-radius:12px;background:Canvas;border:1px solid rgba(128,128,128,.35)}' +
     '.tz-card .ar,.tz-q .ar{font-family:"Noto Naskh Arabic",serif;font-size:1.35rem;line-height:1.6;direction:rtl;text-align:left;display:block}' +
     '.tz-card .tr{display:block;font-size:.85rem;opacity:.75}' +
@@ -145,6 +169,7 @@
   panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Tahsu, your learning assistant');
   panel.innerHTML =
     '<div class="tz-head"><span class="face" aria-hidden="true">' + spark('s1') + spark('s2') + face() + '</span><div><b>Tahsu</b><small>Your Arabic learning buddy</small><small class="tz-st">⚪ Offline mode</small></div><span class="sp"></span>' +
+    '<button type="button" class="tz-hb" data-a="voice" title="Voice on/off" aria-label="Voice on or off">🔊</button>' +
     '<button type="button" class="tz-hb" data-a="clear" title="Clear chat" aria-label="Clear chat">🗑</button>' +
     '<button type="button" class="tz-hb" data-a="close" title="Close" aria-label="Close">✕</button></div>' +
     '<div class="tz-msgs" aria-live="polite"></div>' +
@@ -155,7 +180,7 @@
       '<button type="button" class="tz-b" data-a="say" data-s="Tips">💡 Tips</button>' +
       '<button type="button" class="tz-b" data-a="say" data-s="Pronunciation">🗣 Sounds</button>' +
       '<button type="button" class="tz-b" data-a="say" data-s="My progress">📈 Progress</button></div>' +
-    '<form class="tz-form"><input class="tz-in" type="text" placeholder="Ask Tahsu… e.g. what does water mean?" autocomplete="off" spellcheck="false" aria-label="Message Tahsu"><button class="tz-send" type="submit">Send</button></form>';
+    '<form class="tz-form"><input class="tz-in" type="text" placeholder="Ask Tahsu… e.g. what does water mean?" autocomplete="off" spellcheck="false" aria-label="Message Tahsu"><button type="button" class="tz-lang" data-a="lang" title="Language you speak: English or Arabic">EN</button><button type="button" class="tz-mic" data-a="mic" title="Talk to Tahsu" aria-label="Talk to Tahsu">🎤</button><button class="tz-send" type="submit">Send</button></form>';
   var defs = document.createElement('div');
   defs.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="tzg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285f4"/><stop offset=".55" stop-color="#9b72cb"/><stop offset="1" stop-color="#d96570"/></linearGradient></defs></svg>';
   document.body.appendChild(defs.firstChild);
@@ -173,6 +198,11 @@
     var d = document.createElement('div');
     d.className = 'tz-m ' + from + (old ? ' tz-old' : '');
     d.innerHTML = (from === 'bot' ? '<span class="tz-av" aria-hidden="true">' + face() + '</span>' : '') + '<div class="tz-bub">' + html + '</div>';
+    if (from === 'bot' && TTS && html.indexOf('tz-typing') < 0) {
+      var rb = document.createElement('button');
+      rb.type = 'button'; rb.className = 'tz-rd'; rb.setAttribute('data-a', 'read'); rb.title = 'Read aloud'; rb.setAttribute('aria-label', 'Read this aloud'); rb.textContent = '🔊';
+      var bub = d.querySelector('.tz-bub'); bub.insertBefore(rb, bub.firstChild);
+    }
     msgs.appendChild(d); scroll();
     return d;
   }
@@ -188,7 +218,7 @@
         var t = append('bot', '<span class="tz-typing"><span></span><span></span><span></span></span>');
         setTimeout(function () {
           if (t.parentNode) t.parentNode.removeChild(t);
-          append('bot', html); save('bot', html); res();
+          var m = append('bot', html); save('bot', html); autoSpeak(m.querySelector('.tz-bub')); res();
         }, delay == null ? 380 : delay);
       });
     });
@@ -209,6 +239,7 @@
       '<div class="tz-acts"><button type="button" class="tz-b" data-a="hear" data-r="' + r + '">🔊 Hear</button>' +
       '<button type="button" class="tz-b" data-a="tips" data-r="' + r + '">💡 Tips</button>' +
       '<button type="button" class="tz-b" data-a="know" data-r="' + r + '">✓ I know it</button>' +
+      (SR ? '<button type="button" class="tz-b" data-a="sayit" data-r="' + r + '">🎤 Say it</button>' : '') +
       (aiOn() ? '<button type="button" class="tz-b" data-a="ai" data-r="' + r + '">🧠 Ask AI</button>' : '') +
       (it.p && it.s ? '<a class="tz-b" data-a="go" data-r="' + r + '" href="' + it.p + '.html#' + esc(it.s) + '">Open</a>' : '') +
       '</div></div>';
@@ -218,7 +249,8 @@
     return '<div class="tz-card"><span class="ar" lang="ar">' + esc(it.ar) + '</span>' +
       (it.tr ? '<span class="tr">' + esc(it.tr) + '</span>' : '') + '<span class="en">' + esc(it.en) + '</span>' +
       '<div class="tz-acts"><button type="button" class="tz-b" data-a="hear" data-r="' + r + '">🔊 Hear</button>' +
-      '<button type="button" class="tz-b" data-a="tips" data-r="' + r + '">💡 Tips</button></div></div>';
+      '<button type="button" class="tz-b" data-a="tips" data-r="' + r + '">💡 Tips</button>' +
+      (SR ? '<button type="button" class="tz-b" data-a="sayit" data-r="' + r + '">🎤 Say it</button>' : '') + '</div></div>';
   }
 
   /* if the picture cannot load, show the robot emoji instead */
@@ -229,6 +261,147 @@
   btn.addEventListener('error', imgFail, true);
   panel.addEventListener('error', imgFail, true);
 
+  /* ---------- Tahsu's voice: she speaks and she listens ---------- */
+  var TTS = ('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window);
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var VOICE_KEY = 'ss_tahsu_voice';
+  var voiceOn = TTS, interacted = false, spQueue = [], spBusy = false, spToken = 0, voices = [];
+  var micLang = 'en-US', rec = null, listening = false;
+  var PLACEHOLDER = input.placeholder;
+  try { if (localStorage.getItem(VOICE_KEY) === '0') voiceOn = false; } catch (e) {}
+
+  function loadVoices() { try { voices = window.speechSynthesis.getVoices() || []; } catch (e) { voices = []; } }
+  if (TTS) { loadVoices(); try { window.speechSynthesis.onvoiceschanged = loadVoices; } catch (e) {} }
+  var FEMALE = /female|woman|zira|aria|jenny|samantha|karen|moira|tessa|sonia|libby|hazel|susan|victoria|serena|zariyah|hoda|laila|salma|noura|amira|google us english/i;
+  function pickVoice(prefix) {
+    var list = voices.filter(function (v) { return String(v.lang || '').replace('_', '-').toLowerCase().indexOf(prefix) === 0; });
+    if (!list.length) return null;
+    for (var i = 0; i < list.length; i++) if (FEMALE.test(list[i].name)) return list[i];
+    return list[0];
+  }
+  function arOk() { loadVoices(); return !voices.length || !!pickVoice('ar'); }
+
+  /* turn a chat bubble into things to say: Arabic parts and English parts, without sound-spellings and emoji */
+  function speakParts(el, limit) {
+    var c = el.cloneNode(true);
+    [].forEach.call(c.querySelectorAll('.tr,.sec,.tz-acts,.tz-opts,button,small,.tz-rd,.tz-typing,h4'), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+    var t = (c.textContent || '').replace(/\s+/g, ' ');
+    t = t.replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{2BFF}\uFE0F\u200D]/gu, ' ')
+      .replace(/\(([A-Za-z'’\- ]+)\)/g, function (m, x) { return /[A-Z]{2,}/.test(x) ? ' ' : m; })              // (in sha-LLAH) -> removed
+      .replace(/[A-Za-z'’]+(?:-[A-Za-z'’]+)+/g, function (m) { return /[A-Z]{2,}/.test(m) ? ' ' : m; })          // shlo-NAK -> removed
+      .replace(/\b[A-Za-z'’]*[A-Z]{3,}[A-Za-z'’]*\b/g, ' ')                                                      // SHAAY -> removed
+      .replace(/[()]/g, ' , ').replace(/\*+/g, '').replace(/[—–|·]/g, ', ').replace(/=/g, ' means ')
+      .replace(/(\s*,\s*){2,}/g, ', ').replace(/\s+,/g, ',').replace(/:\s*,/g, ':').replace(/^[\s,]+|[\s,]+$/g, '').replace(/\s+/g, ' ').trim();
+    if (limit && t.length > limit) {
+      var cut = t.slice(0, limit), k = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));
+      t = k > 60 ? cut.slice(0, k + 1) : cut;
+    }
+    var parts = [];
+    t.split(/([\u0600-\u06FF][\u0600-\u06FF\s،؟!.]*)/).forEach(function (chunk) {
+      chunk = chunk.trim();
+      if (!/[A-Za-z0-9\u0600-\u06FF]/.test(chunk)) return;
+      if (/[\u0600-\u06FF]/.test(chunk)) { parts.push({ t: chunk, ar: true }); return; }
+      (chunk.match(/[^.!?;:]+[.!?;:]*/g) || [chunk]).forEach(function (x) { x = x.trim(); if (/[A-Za-z0-9]/.test(x)) parts.push({ t: x, ar: false }); });
+    });
+    return parts;
+  }
+  function setSpeaking(on) { panel.classList.toggle('speaking', on); btn.classList.toggle('speaking', on); }
+  function stopTalk() {
+    spToken++; spQueue = []; spBusy = false; setSpeaking(false);
+    if (TTS) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+  }
+  function pump() {
+    if (!TTS || spBusy || !spQueue.length) return;
+    var p = spQueue.shift();
+    if (p.ar && !arOk()) { pump(); return; }
+    var u = new SpeechSynthesisUtterance(p.t), v = pickVoice(p.ar ? 'ar' : 'en');
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = p.ar ? 'ar-SA' : 'en-US';
+    u.rate = p.ar ? 0.85 : 0.95; u.pitch = 1.05;
+    var token = ++spToken; spBusy = true; setSpeaking(true);
+    function next() { if (token !== spToken || !spBusy) return; spBusy = false; if (!spQueue.length) setSpeaking(false); pump(); }
+    u.onend = next; u.onerror = next;
+    setTimeout(next, Math.max(7000, p.t.length * 160));   // safety: some browsers forget to say "finished"
+    try { window.speechSynthesis.speak(u); } catch (e) { next(); }
+  }
+  function enqueue(parts) { if (!TTS) return; parts.forEach(function (p) { spQueue.push(p); }); pump(); }
+  function autoSpeak(bub) { if (voiceOn && interacted && !listening && bub && !panel.hidden) enqueue(speakParts(bub, 320)); }
+  function setVoice(on, quiet) {
+    voiceOn = !!on && TTS;
+    try { localStorage.setItem(VOICE_KEY, voiceOn ? '1' : '0'); } catch (e) {}
+    var b = panel.querySelector('[data-a="voice"]');
+    if (b) { b.textContent = voiceOn ? '🔊' : '🔇'; b.title = voiceOn ? 'Voice is ON (tap to mute)' : 'Voice is OFF (tap to turn on)'; }
+    if (!voiceOn && !quiet) stopTalk();
+    else if (voiceOn && !quiet) { try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {} }
+  }
+
+  /* listening to the learner */
+  function setMic(on) {
+    listening = on;
+    var b = panel.querySelector('.tz-mic');
+    if (b) { b.classList.toggle('rec', on); b.textContent = on ? '⏹' : '🎤'; b.title = on ? 'Tap to stop' : 'Talk to Tahsu'; }
+  }
+  function listen(lang, h) {
+    if (!SR) { bot('Your browser cannot listen to your voice. Please try Chrome, Edge or Safari.'); return; }
+    stopTalk();
+    if (rec) { try { rec.abort(); } catch (e) {} }
+    var r = new SR(), got = false;
+    rec = r; r.lang = lang; r.interimResults = true; r.maxAlternatives = 3; r.continuous = false;
+    setMic(true);
+    r.onresult = function (e) {
+      var text = '', alts = [], fin = false;
+      for (var i = e.resultIndex; i < e.results.length; i++) {
+        text += e.results[i][0].transcript;
+        if (e.results[i].isFinal) { fin = true; for (var k = 0; k < e.results[i].length; k++) alts.push(e.results[i][k].transcript); }
+      }
+      if (fin) { if (!got) { got = true; h.final(text.trim(), alts); } } else if (h.interim) h.interim(text);
+    };
+    r.onerror = function (e) {
+      setMic(false);
+      var c = e && e.error;
+      if (c === 'aborted') return;
+      if (c === 'not-allowed' || c === 'service-not-allowed') bot('I need permission to use your microphone 🎤. Tap the lock icon next to the website address, allow the microphone, and try again.');
+      else if (c === 'no-speech') bot('I did not hear anything 🙉. Tap 🎤 and try again.');
+      else if (c === 'audio-capture') bot('I cannot find a microphone on this device.');
+      else if (c === 'network') bot('Voice listening needs an internet connection. Please check it and try again.');
+      else bot('Sorry, I could not listen this time. Please try again.');
+    };
+    r.onend = function () { setMic(false); if (rec === r) rec = null; };
+    try { r.start(); } catch (e) { setMic(false); }
+  }
+  function micToggle() {
+    if (listening && rec) { try { rec.stop(); } catch (e) {} return; }
+    listen(micLang, { interim: function (t) { input.value = t; }, final: function (t) { input.value = ''; if (t) say(t); } });
+  }
+  function langToggle(b) {
+    micLang = micLang === 'en-US' ? 'ar-SA' : 'en-US';
+    b.textContent = micLang === 'en-US' ? 'EN' : 'AR';
+    input.placeholder = micLang === 'en-US' ? PLACEHOLDER : 'Tap 🎤 and speak Arabic…';
+  }
+  function sim(a, b) {
+    a = normAr(a).replace(/\s/g, ''); b = normAr(b).replace(/\s/g, '');
+    if (!a || !b) return 0;
+    var m = a.length, n = b.length, d = [], i, j;
+    for (i = 0; i <= m; i++) d[i] = [i];
+    for (j = 1; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+    return 1 - d[m][n] / Math.max(m, n);
+  }
+  /* pronunciation practice: the learner says the phrase, Tahsu compares what she heard */
+  function practice(it) {
+    bot('🎤 Your turn! Say this now: <span class="ar" lang="ar" style="font-family:\'Noto Naskh Arabic\',serif;font-size:1.3rem">' + esc(it.ar) + '</span>' +
+      (it.tr ? '<br><small>' + esc(it.tr) + '</small>' : ''), 150);
+    listen('ar-SA', { final: function (text, alts) {
+      var best = 0, heard = text;
+      (alts.length ? alts : [text]).forEach(function (a) { var sc = sim(a, it.ar); if (sc > best) { best = sc; heard = a; } });
+      var r = reg.push(it) - 1;
+      var acts = '<div class="tz-acts"><button type="button" class="tz-b" data-a="hear" data-r="' + r + '">🔊 Hear it</button><button type="button" class="tz-b" data-a="sayit" data-r="' + r + '">🎤 Try again</button></div>';
+      var msg = best >= 0.85 ? '🌟 <b>Excellent!</b> I heard: ' : best >= 0.6 ? '👍 <b>Close!</b> I heard: ' : '🙂 <b>Let’s try again.</b> I heard: ';
+      bot(msg + '<span lang="ar">' + esc(heard) + '</span>' +
+        (best < 0.85 ? '<br><small>Listen once more, then say it slowly. (Voice checking is not perfect, especially for Gulf pronunciation.)</small>' : '') + acts, 200);
+    } });
+  }
+
   /* ---------- hearing and knowing ---------- */
   function hear(it) {
     var els = document.querySelectorAll('.row,.msg,.num'), key = normAr(it.ar);
@@ -236,10 +409,10 @@
       var a = els[i].querySelector('.ar');
       if (a && normAr(txt(a)) === key) { els[i].click(); return; }     // the site's own audio
     }
-    if ('speechSynthesis' in window) {
-      var u = new SpeechSynthesisUtterance(it.ar); u.lang = 'ar-SA'; u.rate = 0.8;
-      window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
-    }
+    if (!TTS) return;
+    stopTalk();
+    if (!arOk()) { bot('Your device does not have an Arabic voice. Chrome on Android or Windows usually has one, or you can add an Arabic voice in your phone settings.'); return; }
+    enqueue([{ t: it.ar, ar: true }]);
   }
   function toggleKnown(it) {
     var k = jget(KNOWN_KEY, {}), key = normAr(it.ar), n;
@@ -285,7 +458,7 @@
         function finish(html) {
           clearTimeout(timer);
           if (typing.parentNode) typing.parentNode.removeChild(typing);
-          append('bot', html); save('bot', html);
+          var m = append('bot', html); save('bot', html); autoSpeak(m.querySelector('.tz-bub'));
           aiBusyUntil = Date.now() + 1500;
           res();
         }
@@ -505,7 +678,7 @@
 
   function INTROF() { return 'Hi! I am <b>Tahsu</b>, your learning buddy. I can:<ul>' +
     '<li>explain any word (“what does water mean?”)</li><li>teach you topics (“teach me greetings”)</li>' +
-    '<li>quiz you 🎯 and track your progress</li><li>give tips for any phrase: tap a phrase on the page, then ask for tips</li>' +
+    '<li>quiz you 🎯 and track your progress</li>' + ((TTS || SR) ? '<li>talk with you: tap 🎤 to speak, and I will answer with my voice 🔊</li>' : '') + '<li>give tips for any phrase: tap a phrase on the page, then ask for tips</li>' +
     (aiOn() ? '<li>answer any question about Saudi Arabic with AI 🧠</li>' : '') + '</ul>What shall we do?' +
     chips([['🎯 Quiz me', 'Quiz me'], ['📖 Teach me', 'Teach me'], ['⭐ Phrase of the day', 'Phrase of the day']]); }
 
@@ -514,9 +687,12 @@
     if (!q) return;
     if (/[\u0600-\u06FF]/.test(raw) && !/[a-z]/.test(q)) { lookup(raw, raw); return; }
     if (/^(hi|hello|hey|hala|salam|salaam|assalam|good (morning|evening|afternoon))\b/.test(q)) { bot(pick(['Hello! 👋', 'Hi there! 😊', 'Hey! Ready to learn?']) + ' What would you like to do?' + chips([['🎯 Quiz me', 'Quiz me'], ['📖 Teach me', 'Teach me'], ['💡 Tips', 'Tips']])); return; }
+    if (/who (made|created|built|designed|developed|programmed|invented) you|who is your (creator|maker|developer|owner|father|boss|designer)|your (creator|maker|developer|designer)|who owns you|created you|made you/.test(q)) { bot('I was created by <b>Md. Abdul Karim Tahsin</b> 💚. They built this website, and me, to help people learn spoken Saudi Arabic. I am very proud of my creator!'); return; }
+    if (/\b(mute|voice off|stop (talking|speaking)|be quiet|silence)\b/.test(q)) { setVoice(false); bot('Okay, I will stay quiet 🔇. Say “voice on” when you want to hear me again.', 150); return; }
+    if (/\b(voice on|unmute|speak to me|talk to me|use (your )?voice)\b/.test(q)) { if (!TTS) { bot('Sorry, this browser cannot speak.'); return; } setVoice(true); bot('Voice is on 🔊. Now I will speak my answers.', 150); return; }
     if (/thank|shukran|thanks|thx/.test(q)) { bot(pick(['You are welcome! 😊 Keep practising.', 'Happy to help! 💚', 'Anytime! You are doing great.'])); return; }
     if (/^(ask ai|ai|ask anything)$/.test(q)) { bot(aiOn() ? '🧠 Ask me anything about Saudi Arabic. For example: “Why do Saudis say <i>inshallah</i> so much?” or “How do I say sorry politely?”' : 'The AI brain is not turned on yet. I can still help with words, topics and quizzes!'); return; }
-    if (/who are you|your name|what are you|are you (an )?ai|are you (a )?(bot|robot)/.test(q)) { bot('I am <b>Tahsu</b> 🤖, a small learning assistant that lives on this site. I work right in your browser and I know all the phrases in the A1 to C2 lessons.'); return; }
+    if (/who are you|your name|what are you|are you (an )?ai|are you (a )?(bot|robot)/.test(q)) { bot('I am <b>Tahsu</b> 🤖, a small learning assistant that lives on this site, created by Md. Abdul Karim Tahsin. I work right in your browser and I know all the phrases in the A1 to C2 lessons.'); return; }
     if (/^(help|menu|options)\b|what can you do|how do you work/.test(q)) { bot(INTROF()); return; }
     if (/pronunc|pronounce|hard (sound|letter)|accent|\bsounds?\b/.test(q) && !/what does|meaning/.test(q)) { pronunciation(); return; }
     if (/phrase of the day|word of the day|daily phrase|today.?s phrase/.test(q)) { pod(); return; }
@@ -543,7 +719,7 @@
     bot('Hmm 🤔 I did not understand. You can ask me things like:<ul><li>“what does water mean?”</li><li>“teach me greetings”</li><li>“quiz me”</li></ul>');
   }
 
-  function say(text) { me(text); reply(text); }
+  function say(text) { stopTalk(); me(text); reply(text); }
 
   /* ---------- events ---------- */
   function openPanel() {
@@ -554,7 +730,7 @@
     if (pending) { var p = pending; pending = null; showTapped(p); }
     scroll();
   }
-  function closePanel() { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); sessionStorage.removeItem(OPEN_KEY); }
+  function closePanel() { stopTalk(); panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); sessionStorage.removeItem(OPEN_KEY); }
   function showTapped(it) {
     bot('You tapped this phrase 👇' + card(it) + chips([['💡 Tips for this', 'Tips'], ['🎯 Quiz me', 'Quiz me']]), 200);
   }
@@ -569,11 +745,16 @@
   });
   panel.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-a]') : null;
-    if (!b || b.closest('.tz-old') && b.getAttribute('data-a') !== 'go') return;
+    if (!b || b.closest('.tz-old') && b.getAttribute('data-a') !== 'go' && b.getAttribute('data-a') !== 'read') return;
     var a = b.getAttribute('data-a'), it = reg[+b.getAttribute('data-r')];
     if (a === 'close') closePanel();
-    else if (a === 'clear') { hist = []; jset(HIST_KEY, [], sessionStorage); msgs.innerHTML = ''; quiz = null; teach = null; bot(INTROF(), 150); }
+    else if (a === 'clear') { stopTalk(); hist = []; jset(HIST_KEY, [], sessionStorage); msgs.innerHTML = ''; quiz = null; teach = null; bot(INTROF(), 150); }
     else if (a === 'say') say(b.getAttribute('data-s'));
+    else if (a === 'voice') setVoice(!voiceOn);
+    else if (a === 'mic') micToggle();
+    else if (a === 'lang') langToggle(b);
+    else if (a === 'read') { var bub = b.closest('.tz-bub'); stopTalk(); if (bub) enqueue(speakParts(bub, 900)); }
+    else if (a === 'sayit' && it) practice(it);
     else if (a === 'hear' && it) hear(it);
     else if (a === 'know' && it) toggleKnown(it);
     else if (a === 'tips' && it) { last = it; bot(tipsFor(it)); }
@@ -598,48 +779,16 @@
     if (panel.hidden) { pending = it; btn.classList.add('new'); } else showTapped(it);
   }, true);
 
+  if (!TTS) { var vb = panel.querySelector('[data-a="voice"]'); if (vb) vb.style.display = 'none'; }
+  if (!SR) { ['.tz-mic', '.tz-lang'].forEach(function (q) { var x = panel.querySelector(q); if (x) x.style.display = 'none'; }); }
+  setVoice(voiceOn, true);
+  [btn, panel].forEach(function (x) {
+    x.addEventListener('pointerdown', function () { interacted = true; }, true);
+    x.addEventListener('keydown', function () { interacted = true; }, true);
+  });
+
   /* ---------- restore chat from earlier pages ---------- */
   hist = jget(HIST_KEY, [], sessionStorage) || [];
   hist.forEach(function (m) { append(m.c, m.h, true); });
   if (sessionStorage.getItem(OPEN_KEY)) { panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); if (!hist.length) bot(INTROF(), 200); scroll(); }
 })();
-
-  function reply(raw) {
-    var q = raw.toLowerCase().trim();
-    if (!q) return;
-    if (/who (has )?(made|created|built|designed|developed|programmed|make|create) (you|u|her|tahsu|this (bot|assistant))|(your|tahsu.?s) (creator|maker|developer|designer)|abdul ?karim|tahsin|abdulthedesigner|من (صنعك|برمجك|صممك)|مين (سواك|صنعك|برمجك|صممك)/.test(q)) {
-      bot('I was created by <b>Md. Abdul Karim Tahsin</b> (@abdulthedesigner6) 💚');
-      return;
-    }
-    if (/[\u0600-\u06FF]/.test(raw) && !/[a-z]/.test(q)) { lookup(raw, raw); return; }
-    if (/^(hi|hello|hey|hala|salam|salaam|assalam|good (morning|evening|afternoon))\b/.test(q)) { bot(pick(['Hello! 👋', 'Hi there! 😊', 'Hey! Ready to learn?']) + ' What would you like to do?' + chips([['🎯 Quiz me', 'Quiz me'], ['📖 Teach me', 'Teach me'], ['💡 Tips', 'Tips']])); return; }
-    if (/thank|shukran|thanks|thx/.test(q)) { bot(pick(['You are welcome! 😊 Keep practising.', 'Happy to help! 💚', 'Anytime! You are doing great.'])); return; }
-    if (/^(ask ai|ai|ask anything)$/.test(q)) { bot(aiOn() ? '🧠 Ask me anything about Saudi Arabic. For example: “Why do Saudis say <i>inshallah</i> so much?” or “How do I say sorry politely?”' : 'The AI brain is not turned on yet. I can still help with words, topics and quizzes!'); return; }
-    if (/who are you|your name|what are you|are you (an )?ai|are you (a )?(bot|robot)/.test(q)) { bot('I am <b>Tahsu</b> 🤖, a small learning assistant that lives on this site. I work right in your browser and I know all the phrases in the A1 to C2 lessons.'); return; }
-    if (/^(help|menu|options)\b|what can you do|how do you work/.test(q)) { bot(INTROF()); return; }
-    if (/pronunc|pronounce|hard (sound|letter)|accent|\bsounds?\b/.test(q) && !/what does|meaning/.test(q)) { pronunciation(); return; }
-    if (/phrase of the day|word of the day|daily phrase|today.?s phrase/.test(q)) { pod(); return; }
-    if (/progress|how many (words )?(do i|have i)|my score|stats|know so far/.test(q)) { progress(); return; }
-    if (/quiz|test me|exam|practi[cs]e/.test(q)) {
-      if (/this topic|on this|these/.test(q) && teach) { startQuiz(teach.list); return; }
-      var qw = topicWords(q), sec = qw.length && api() ? findSection(qw) : null;
-      startQuiz(sec ? sec.items : null); return;
-    }
-    if (/\b(teach|lesson|lessons|study)\b|^learn\b|\blearn (about|some|the)\b/.test(q) && !/how (can|do|to) (i )?learn/.test(q)) { doTeach(q); return; }
-    if (/grammar|pattern|\brule|explain|how (do|to|can) (i |you )?(use|form|make|ask|say .* (to|for) (a )?(man|woman))|difference|ending/.test(q)) {
-      for (var g = 0; g < GRAMMAR.length; g++) if (GRAMMAR[g][0].test(q)) { bot('🧩 ' + GRAMMAR[g][1] + chips([['🎯 Quiz me', 'Quiz me']])); return; }
-    }
-    if (/\btips?\b|advice|help me (to )?(remember|learn)|how (can|do) i (learn|remember|memori[sz]e)|memori[sz]e|remember|study (better|faster)/.test(q)) {
-      if (last && /\b(this|it|that|phrase|word)\b|^tips?$/.test(q) || (last && /^tips?\b/.test(q))) { bot(tipsFor(last) + card(last)); return; }
-      if (/^tips?$/.test(q)) { bot('👆 <b>Tap any Arabic phrase</b> on the page, then ask me for “tips”. Here is a general tip for now: ' + pick(TIPS)); return; }
-      bot('🧠 <b>How to learn faster</b><ul>' + shuffle(TIPS).slice(0, 3).map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' + chips([['More tips', 'How to remember words'], ['🎯 Quiz me', 'Quiz me']])); return;
-    }
-    if (/^(this|it|that)\b/.test(q) && last) { bot('This is what you tapped:' + card(last) + chips([['💡 Tips', 'Tips']])); return; }
-    var term = q.replace(/^(please\s+)?(what does|what is|what's|whats|what do you call|meaning of|the meaning of|translate|how (do|can) (i|you) say|how to say|how do you say|say|arabic for|in arabic)\s+/, '')
-      .replace(/\s+(mean|means|in arabic|in saudi arabic|in saudi)\??$/, '').replace(/^["“']|["”'?]+$/g, '').trim();
-    if (term) { lookup(term, raw); return; }
-    if (aiOn()) { askAI(raw); return; }
-    bot('Hmm 🤔 I did not understand. You can ask me things like:<ul><li>“what does water mean?”</li><li>“teach me greetings”</li><li>“quiz me”</li></ul>');
-  }
-
-  

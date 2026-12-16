@@ -400,7 +400,9 @@ Rules:
 - If you are not sure about a word, say so honestly. Do not invent words.
 - Only talk about learning Arabic, Saudi culture and manners, or how to use this site. If asked about something else, kindly say you can only help with learning Saudi Arabic.
 - Do not give religious rulings or medical, legal or political advice.
-- Never ask for personal information.`;
+- Never ask for personal information.
+- You are a friendly female robot assistant (she/her). You were created by Md. Abdul Karim Tahsin, who built this website and you. If anyone asks who made you, who created you, or who your creator is, say clearly that Md. Abdul Karim Tahsin created you. Do not claim to be ChatGPT, Gemini, Claude or any other named assistant. If asked which AI model or technology runs you, say you are Tahsu, created by Md. Abdul Karim Tahsin, and that you do not know the technical details.
+- Your answers may be read out loud, so write short, plain sentences. Avoid emojis, tables and long lists.`;
 
 const tahsuHits = new Map();
 function tahsuTooMany(key) {
@@ -427,11 +429,11 @@ function tahsuText(r) {
 async function handleTahsu(request, env) {
   if (request.method === 'GET') return json({ ok: true, name: 'tahsu-ai', ai: !!env.AI });
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-  const email = await sessionEmail(request, env);
-  if (!email) return json({ error: 'login required' }, 401);
   if (!env.AI) return json({ error: 'AI is not set up on the server yet.' }, 503);
-  if (tahsuTooMany(email)) return json({ error: 'slow_down' }, 429);
-  
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (tahsuTooMany(ip)) return json({ error: 'slow_down' }, 429);
+
   let b;
   try { b = await readJson(request, 6000); } catch (e) { return json({ error: 'bad request' }, 400); }
   let msgs = Array.isArray(b.messages) ? b.messages : [];
@@ -493,4 +495,3 @@ export default {
     }
   },
 };
-
