@@ -603,3 +603,41 @@
   hist.forEach(function (m) { append(m.c, m.h, true); });
   if (sessionStorage.getItem(OPEN_KEY)) { panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); if (!hist.length) bot(INTROF(), 200); scroll(); }
 })();
+
+  function reply(raw) {
+    var q = raw.toLowerCase().trim();
+    if (!q) return;
+    if (/who (has )?(made|created|built|designed|developed|programmed|make|create) (you|u|her|tahsu|this (bot|assistant))|(your|tahsu.?s) (creator|maker|developer|designer)|abdul ?karim|tahsin|abdulthedesigner|من (صنعك|برمجك|صممك)|مين (سواك|صنعك|برمجك|صممك)/.test(q)) {
+      bot('I was created by <b>Md. Abdul Karim Tahsin</b> (@abdulthedesigner6) 💚');
+      return;
+    }
+    if (/[\u0600-\u06FF]/.test(raw) && !/[a-z]/.test(q)) { lookup(raw, raw); return; }
+    if (/^(hi|hello|hey|hala|salam|salaam|assalam|good (morning|evening|afternoon))\b/.test(q)) { bot(pick(['Hello! 👋', 'Hi there! 😊', 'Hey! Ready to learn?']) + ' What would you like to do?' + chips([['🎯 Quiz me', 'Quiz me'], ['📖 Teach me', 'Teach me'], ['💡 Tips', 'Tips']])); return; }
+    if (/thank|shukran|thanks|thx/.test(q)) { bot(pick(['You are welcome! 😊 Keep practising.', 'Happy to help! 💚', 'Anytime! You are doing great.'])); return; }
+    if (/^(ask ai|ai|ask anything)$/.test(q)) { bot(aiOn() ? '🧠 Ask me anything about Saudi Arabic. For example: “Why do Saudis say <i>inshallah</i> so much?” or “How do I say sorry politely?”' : 'The AI brain is not turned on yet. I can still help with words, topics and quizzes!'); return; }
+    if (/who are you|your name|what are you|are you (an )?ai|are you (a )?(bot|robot)/.test(q)) { bot('I am <b>Tahsu</b> 🤖, a small learning assistant that lives on this site. I work right in your browser and I know all the phrases in the A1 to C2 lessons.'); return; }
+    if (/^(help|menu|options)\b|what can you do|how do you work/.test(q)) { bot(INTROF()); return; }
+    if (/pronunc|pronounce|hard (sound|letter)|accent|\bsounds?\b/.test(q) && !/what does|meaning/.test(q)) { pronunciation(); return; }
+    if (/phrase of the day|word of the day|daily phrase|today.?s phrase/.test(q)) { pod(); return; }
+    if (/progress|how many (words )?(do i|have i)|my score|stats|know so far/.test(q)) { progress(); return; }
+    if (/quiz|test me|exam|practi[cs]e/.test(q)) {
+      if (/this topic|on this|these/.test(q) && teach) { startQuiz(teach.list); return; }
+      var qw = topicWords(q), sec = qw.length && api() ? findSection(qw) : null;
+      startQuiz(sec ? sec.items : null); return;
+    }
+    if (/\b(teach|lesson|lessons|study)\b|^learn\b|\blearn (about|some|the)\b/.test(q) && !/how (can|do|to) (i )?learn/.test(q)) { doTeach(q); return; }
+    if (/grammar|pattern|\brule|explain|how (do|to|can) (i |you )?(use|form|make|ask|say .* (to|for) (a )?(man|woman))|difference|ending/.test(q)) {
+      for (var g = 0; g < GRAMMAR.length; g++) if (GRAMMAR[g][0].test(q)) { bot('🧩 ' + GRAMMAR[g][1] + chips([['🎯 Quiz me', 'Quiz me']])); return; }
+    }
+    if (/\btips?\b|advice|help me (to )?(remember|learn)|how (can|do) i (learn|remember|memori[sz]e)|memori[sz]e|remember|study (better|faster)/.test(q)) {
+      if (last && /\b(this|it|that|phrase|word)\b|^tips?$/.test(q) || (last && /^tips?\b/.test(q))) { bot(tipsFor(last) + card(last)); return; }
+      if (/^tips?$/.test(q)) { bot('👆 <b>Tap any Arabic phrase</b> on the page, then ask me for “tips”. Here is a general tip for now: ' + pick(TIPS)); return; }
+      bot('🧠 <b>How to learn faster</b><ul>' + shuffle(TIPS).slice(0, 3).map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' + chips([['More tips', 'How to remember words'], ['🎯 Quiz me', 'Quiz me']])); return;
+    }
+    if (/^(this|it|that)\b/.test(q) && last) { bot('This is what you tapped:' + card(last) + chips([['💡 Tips', 'Tips']])); return; }
+    var term = q.replace(/^(please\s+)?(what does|what is|what's|whats|what do you call|meaning of|the meaning of|translate|how (do|can) (i|you) say|how to say|how do you say|say|arabic for|in arabic)\s+/, '')
+      .replace(/\s+(mean|means|in arabic|in saudi arabic|in saudi)\??$/, '').replace(/^["“']|["”'?]+$/g, '').trim();
+    if (term) { lookup(term, raw); return; }
+    if (aiOn()) { askAI(raw); return; }
+    bot('Hmm 🤔 I did not understand. You can ask me things like:<ul><li>“what does water mean?”</li><li>“teach me greetings”</li><li>“quiz me”</li></ul>');
+  }
