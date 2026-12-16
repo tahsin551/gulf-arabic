@@ -8,7 +8,7 @@
   var st = document.createElement('style');
   st.textContent =
     '.tz-bot{display:inline-block;position:relative;animation:tzf 3s ease-in-out infinite}' +
-    '.tz-btn .tz-bot img{animation:none}' +
+    '.tz-btn .tz-bot .tz-img{animation:none}'+
     '.tz-btn .tz-arm{position:absolute;left:0;top:0;height:68px;transform-origin:78.5% 55%;animation:tzarm 4s ease-in-out infinite;filter:none}' +
     '@keyframes tzarm{0%,45%,100%{transform:rotate(0)}8%,24%,40%{transform:rotate(-20deg)}16%,32%{transform:rotate(5deg)}}' +
     '.tz-load{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:.8rem;background:Canvas;color:CanvasText;font-weight:700}' +
@@ -57,3 +57,4 @@
     timer = setTimeout(function () { load.style.display = 'none'; }, 1400);
   });
 })();
+
