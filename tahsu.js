@@ -7,6 +7,25 @@
   window.__tzLoaded = true;
 
   var cur = (document.body && document.body.getAttribute('data-page')) || '';
+  /* Optional free AI brain. Set  window.TAHSU_AI_URL = '/api/tahsu'  (or a full https:// address) before this script. */
+  var AI_URL = window.TAHSU_AI_URL || '';
+  function aiOn() { return /^(https?:\/\/|\/(?!\/))/.test(AI_URL); }   // a full address, or a path like /api/tahsu on your own site
+  var aiTurns = [], aiBusyUntil = 0;
+  var STATUS = { on: '🟢 AI online', rest: '🟡 AI resting (free limit or slow network)', off: '⚪ Offline mode' };
+  function setStatus(k) {
+    var el = document.querySelector('.tz-st');
+    if (el) el.textContent = STATUS[k] || STATUS.off;
+  }
+  function checkAI() {
+    if (!aiOn()) { setStatus('off'); return; }
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
+    fetch(AI_URL, { method: 'GET', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { setStatus(d && d.ai ? 'on' : 'off'); })
+      .catch(function () { setStatus('off'); })
+      .then(function () { clearTimeout(timer); });
+  }
   var HIST_KEY = 'ss_tahsu_hist', OPEN_KEY = 'ss_tahsu_open', STAT_KEY = 'ss_tahsu_stats',
       KNOWN_KEY = 'ss_known_v1', HL_KEY = 'ss_hl';
 
@@ -46,7 +65,8 @@
     '.tz-head{display:flex;align-items:center;gap:.6rem;padding:.7rem .9rem;background:var(--green,#0b6b4f);color:#fff}' +
     '.tz-head .face{font-size:1.6rem;line-height:1}' +
     '.tz-head b{display:block;font-size:1rem}' +
-    '.tz-head small{opacity:.85;font-size:.75rem}' +
+    '.tz-head small{opacity:.9;font-size:.75rem;display:block}' +
+    '.tz-head .tz-st{margin-top:1px;font-weight:700}' +
     '.tz-head .sp{flex:1}' +
     '.tz-hb{border:0;background:transparent;color:#fff;font-size:1.15rem;cursor:pointer;padding:.2rem .4rem;opacity:.9}' +
     '.tz-msgs{flex:1;overflow:auto;padding:.8rem;display:flex;flex-direction:column;gap:.55rem}' +
@@ -124,7 +144,7 @@
   panel.className = 'tz-panel'; panel.hidden = true;
   panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Tahsu, your learning assistant');
   panel.innerHTML =
-    '<div class="tz-head"><span class="face" aria-hidden="true">' + spark('s1') + spark('s2') + face() + '</span><div><b>Tahsu</b><small>Your Arabic learning buddy</small></div><span class="sp"></span>' +
+    '<div class="tz-head"><span class="face" aria-hidden="true">' + spark('s1') + spark('s2') + face() + '</span><div><b>Tahsu</b><small>Your Arabic learning buddy</small><small class="tz-st">⚪ Offline mode</small></div><span class="sp"></span>' +
     '<button type="button" class="tz-hb" data-a="clear" title="Clear chat" aria-label="Clear chat">🗑</button>' +
     '<button type="button" class="tz-hb" data-a="close" title="Close" aria-label="Close">✕</button></div>' +
     '<div class="tz-msgs" aria-live="polite"></div>' +
@@ -141,6 +161,12 @@
   document.body.appendChild(defs.firstChild);
   document.body.appendChild(btn); document.body.appendChild(panel);
   var msgs = panel.querySelector('.tz-msgs'), input = panel.querySelector('.tz-in'), form = panel.querySelector('.tz-form');
+  checkAI();
+  if (aiOn()) {
+    var cr = panel.querySelector('.tz-chips'), ab = document.createElement('button');
+    ab.type = 'button'; ab.className = 'tz-b on'; ab.setAttribute('data-a', 'say'); ab.setAttribute('data-s', 'Ask AI'); ab.textContent = '🧠 Ask AI';
+    cr.insertBefore(ab, cr.firstChild);
+  }
 
   function scroll() { msgs.scrollTop = msgs.scrollHeight; }
   function append(from, html, old) {
@@ -183,6 +209,7 @@
       '<div class="tz-acts"><button type="button" class="tz-b" data-a="hear" data-r="' + r + '">🔊 Hear</button>' +
       '<button type="button" class="tz-b" data-a="tips" data-r="' + r + '">💡 Tips</button>' +
       '<button type="button" class="tz-b" data-a="know" data-r="' + r + '">✓ I know it</button>' +
+      (aiOn() ? '<button type="button" class="tz-b" data-a="ai" data-r="' + r + '">🧠 Ask AI</button>' : '') +
       (it.p && it.s ? '<a class="tz-b" data-a="go" data-r="' + r + '" href="' + it.p + '.html#' + esc(it.s) + '">Open</a>' : '') +
       '</div></div>';
   }
@@ -239,11 +266,57 @@
   }
 
   /* ---------- replies ---------- */
+  /* ---------- the AI brain (optional, free on Cloudflare) ---------- */
+  function fmtAI(t) {
+    var h = esc(t)
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/([\u0600-\u06FF][\u0600-\u06FF\s،؟]*[\u0600-\u06FF]|[\u0600-\u06FF])/g, '<span lang="ar" style="font-family:\'Noto Naskh Arabic\',serif;font-size:1.12em">$1</span>')
+      .replace(/\n/g, '<br>');
+    return '<small>🧠 AI answer</small><br>' + h;
+  }
+  function askAI(text) {
+    if (!aiOn()) return;
+    chain = chain.then(function () {
+      return new Promise(function (res) {
+        var wait = aiBusyUntil - Date.now();
+        var typing = append('bot', '<span class="tz-typing"><span></span><span></span><span></span></span>');
+        var ctrl = window.AbortController ? new AbortController() : null;
+        var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 22000);
+        function finish(html) {
+          clearTimeout(timer);
+          if (typing.parentNode) typing.parentNode.removeChild(typing);
+          append('bot', html); save('bot', html);
+          aiBusyUntil = Date.now() + 1500;
+          res();
+        }
+        setTimeout(function () {
+          var turns = aiTurns.slice(-4).concat([{ role: 'user', content: String(text).slice(0, 500) }]);
+          var ctx = { page: cur, phrase: last ? { ar: last.ar, tr: last.tr, en: last.en } : null };
+          fetch(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: turns, context: ctx }), signal: ctrl ? ctrl.signal : undefined })
+            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+            .then(function (d) {
+              if (!d || !d.reply) throw new Error('empty');
+              aiTurns.push({ role: 'user', content: String(text).slice(0, 500) }, { role: 'assistant', content: String(d.reply).slice(0, 500) });
+              if (aiTurns.length > 8) aiTurns = aiTurns.slice(-8);
+              setStatus('on');
+              finish(fmtAI(d.reply));
+            })
+            .catch(function () {
+              setStatus('rest');
+              finish('My AI brain is resting right now 😴 (the free daily limit may be finished, or the internet is slow). I can still help with <b>quizzes</b>, <b>topics</b> and <b>word meanings</b>!' +
+                chips([['🎯 Quiz me', 'Quiz me'], ['📖 Teach me', 'Teach me']]));
+            });
+        }, Math.max(0, wait));
+      });
+    });
+  }
+
   var NOAPI = 'I am still loading my phrase book 📚. Please wait a few seconds and ask again. (Make sure <b>search.js</b> is on this page.)';
-  function lookup(term) {
-    if (!api()) { bot(NOAPI); return; }
+  function lookup(term, raw) {
+    if (!api()) { if (aiOn() && raw) { askAI(raw); return; } bot(NOAPI); return; }
     var res = api().search(term);
     if (!res.length) {
+      if (aiOn() && raw) { askAI(raw); return; }
       bot('I could not find “' + esc(term) + '” 🤔. Try one simple English word, like “water”, or the sound, like “shlonak”.' +
         chips([['📖 Teach me', 'Teach me'], ['🎯 Quiz me', 'Quiz me']]));
       return;
@@ -430,19 +503,21 @@
       chips([['🎯 Quiz me', 'Quiz me']]));
   }
 
-  var INTRO = 'Hi! I am <b>Tahsu</b>, your learning buddy. I can:<ul>' +
+  function INTROF() { return 'Hi! I am <b>Tahsu</b>, your learning buddy. I can:<ul>' +
     '<li>explain any word (“what does water mean?”)</li><li>teach you topics (“teach me greetings”)</li>' +
-    '<li>quiz you 🎯 and track your progress</li><li>give tips for any phrase: tap a phrase on the page, then ask for tips</li></ul>What shall we do?' +
-    chips([['🎯 Quiz me', 'Quiz me'], ['📖 Teach me', 'Teach me'], ['⭐ Phrase of the day', 'Phrase of the day']]);
+    '<li>quiz you 🎯 and track your progress</li><li>give tips for any phrase: tap a phrase on the page, then ask for tips</li>' +
+    (aiOn() ? '<li>answer any question about Saudi Arabic with AI 🧠</li>' : '') + '</ul>What shall we do?' +
+    chips([['🎯 Quiz me', 'Quiz me'], ['📖 Teach me', 'Teach me'], ['⭐ Phrase of the day', 'Phrase of the day']]); }
 
   function reply(raw) {
     var q = raw.toLowerCase().trim();
     if (!q) return;
-    if (/[\u0600-\u06FF]/.test(raw) && !/[a-z]/.test(q)) { lookup(raw); return; }
+    if (/[\u0600-\u06FF]/.test(raw) && !/[a-z]/.test(q)) { lookup(raw, raw); return; }
     if (/^(hi|hello|hey|hala|salam|salaam|assalam|good (morning|evening|afternoon))\b/.test(q)) { bot(pick(['Hello! 👋', 'Hi there! 😊', 'Hey! Ready to learn?']) + ' What would you like to do?' + chips([['🎯 Quiz me', 'Quiz me'], ['📖 Teach me', 'Teach me'], ['💡 Tips', 'Tips']])); return; }
     if (/thank|shukran|thanks|thx/.test(q)) { bot(pick(['You are welcome! 😊 Keep practising.', 'Happy to help! 💚', 'Anytime! You are doing great.'])); return; }
+    if (/^(ask ai|ai|ask anything)$/.test(q)) { bot(aiOn() ? '🧠 Ask me anything about Saudi Arabic. For example: “Why do Saudis say <i>inshallah</i> so much?” or “How do I say sorry politely?”' : 'The AI brain is not turned on yet. I can still help with words, topics and quizzes!'); return; }
     if (/who are you|your name|what are you|are you (an )?ai|are you (a )?(bot|robot)/.test(q)) { bot('I am <b>Tahsu</b> 🤖, a small learning assistant that lives on this site. I work right in your browser and I know all the phrases in the A1 to C2 lessons.'); return; }
-    if (/^(help|menu|options)\b|what can you do|how do you work/.test(q)) { bot(INTRO); return; }
+    if (/^(help|menu|options)\b|what can you do|how do you work/.test(q)) { bot(INTROF()); return; }
     if (/pronunc|pronounce|hard (sound|letter)|accent|\bsounds?\b/.test(q) && !/what does|meaning/.test(q)) { pronunciation(); return; }
     if (/phrase of the day|word of the day|daily phrase|today.?s phrase/.test(q)) { pod(); return; }
     if (/progress|how many (words )?(do i|have i)|my score|stats|know so far/.test(q)) { progress(); return; }
@@ -463,7 +538,8 @@
     if (/^(this|it|that)\b/.test(q) && last) { bot('This is what you tapped:' + card(last) + chips([['💡 Tips', 'Tips']])); return; }
     var term = q.replace(/^(please\s+)?(what does|what is|what's|whats|what do you call|meaning of|the meaning of|translate|how (do|can) (i|you) say|how to say|how do you say|say|arabic for|in arabic)\s+/, '')
       .replace(/\s+(mean|means|in arabic|in saudi arabic|in saudi)\??$/, '').replace(/^["“']|["”'?]+$/g, '').trim();
-    if (term) { lookup(term); return; }
+    if (term) { lookup(term, raw); return; }
+    if (aiOn()) { askAI(raw); return; }
     bot('Hmm 🤔 I did not understand. You can ask me things like:<ul><li>“what does water mean?”</li><li>“teach me greetings”</li><li>“quiz me”</li></ul>');
   }
 
@@ -471,9 +547,10 @@
 
   /* ---------- events ---------- */
   function openPanel() {
+    checkAI();
     panel.hidden = false; btn.classList.remove('new'); btn.setAttribute('aria-expanded', 'true');
     sessionStorage.setItem(OPEN_KEY, '1');
-    if (!hist.length) { bot(INTRO, 200); }
+    if (!hist.length) { bot(INTROF(), 200); }
     if (pending) { var p = pending; pending = null; showTapped(p); }
     scroll();
   }
@@ -495,13 +572,14 @@
     if (!b || b.closest('.tz-old') && b.getAttribute('data-a') !== 'go') return;
     var a = b.getAttribute('data-a'), it = reg[+b.getAttribute('data-r')];
     if (a === 'close') closePanel();
-    else if (a === 'clear') { hist = []; jset(HIST_KEY, [], sessionStorage); msgs.innerHTML = ''; quiz = null; teach = null; bot(INTRO, 150); }
+    else if (a === 'clear') { hist = []; jset(HIST_KEY, [], sessionStorage); msgs.innerHTML = ''; quiz = null; teach = null; bot(INTROF(), 150); }
     else if (a === 'say') say(b.getAttribute('data-s'));
     else if (a === 'hear' && it) hear(it);
     else if (a === 'know' && it) toggleKnown(it);
     else if (a === 'tips' && it) { last = it; bot(tipsFor(it)); }
     else if (a === 'go' && it) jset(HL_KEY, { p: it.p, s: it.s, ar: it.ar }, sessionStorage);
     else if (a === 'ans') answer(b);
+    else if (a === 'ai' && it) { last = it; me('Explain: ' + it.en); askAI('Explain this Saudi Arabic phrase in simple English and give 2 short example sentences: ' + it.ar + ' (' + it.tr + ') = ' + it.en); }
     else if (a === 'teachnext' && teach) { b.disabled = true; showTeach(); }
     else if (a === 'teachquiz' && teach) { say('Quiz me on this topic'); }
   });
@@ -523,5 +601,5 @@
   /* ---------- restore chat from earlier pages ---------- */
   hist = jget(HIST_KEY, [], sessionStorage) || [];
   hist.forEach(function (m) { append(m.c, m.h, true); });
-  if (sessionStorage.getItem(OPEN_KEY)) { panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); if (!hist.length) bot(INTRO, 200); scroll(); }
+  if (sessionStorage.getItem(OPEN_KEY)) { panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); if (!hist.length) bot(INTROF(), 200); scroll(); }
 })();
