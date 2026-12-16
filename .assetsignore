@@ -1,3 +1,7 @@
 worker.js
 wrangler.jsonc
-README.md
+.assetsignore
+.git
+node_modules
+*.zip
+README.txt
