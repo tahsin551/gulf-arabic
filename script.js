@@ -691,7 +691,7 @@ initUI();
   if (window.__tahsuLoader) return;
   window.__tahsuLoader = true;
   window.TAHSU_AI_URL = window.TAHSU_AI_URL || '/api/tahsu';   // the free AI brain in your Worker
-  var V = '8';
+ var V = '9';
   var files = ['search.js', 'helper.js', 'tahsu.js', 'tahsu-voice.js', 'tahsu-lock.js', 'tahsu-wave.js'];
   function load() {
     files.forEach(function (f) {
@@ -703,3 +703,4 @@ initUI();
   }
   if (document.body) load(); else document.addEventListener('DOMContentLoaded', load);
 })();
+
