@@ -5,6 +5,7 @@
 //   DB              D1 database            -> accounts, progress, profile pictures, certificates
 //   SESSION_SECRET  Worker secret (text)   -> signs the login cookie
 //   ASSETS          static website files
+//   AI              Workers AI binding     -> Tahsu assistant answers (free plan)
 //
 // Routes:
 //   POST /api/signup      {name,email,password}  create account + log in
@@ -14,6 +15,7 @@
 //   GET  /api/progress    PUT /api/progress      quiz marks, speaking marks, certificates, profile picture
 //   GET  /api/reviews     POST /api/reviews      shared reviews
 //   GET  /api/certs/:id   PUT /api/certs/:id     certificate register (PUT needs login)
+//   GET  /api/tahsu       POST /api/tahsu        Tahsu AI helper (POST {messages:[{role,content}], context})
 
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 const MAX_REVIEWS = 100;
@@ -376,6 +378,86 @@ async function handleCert(request, env, id) {
   return json({ error: 'method not allowed' }, 405);
 }
 
+/* ---------- Tahsu AI (free Cloudflare Workers AI) ---------- */
+// Needs a Workers AI binding named AI (see wrangler.jsonc). Free plan: if the daily free amount ends, Tahsu just uses its offline mode.
+
+const TAHSU_MODELS = [
+  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/zai-org/glm-4.7-flash',
+  '@cf/nvidia/nemotron-3-120b-a12b',
+];
+const TAHSU_MAX_MESSAGES = 6;
+const TAHSU_MAX_CHARS = 500;
+const TAHSU_MAX_TOKENS = 800;
+const TAHSU_LIMIT = 15;               // questions per visitor in 5 minutes
+const TAHSU_SYSTEM = `You are Tahsu, a friendly robot teacher on a website that teaches spoken Saudi Arabic (levels A1 to C2).
+Rules:
+- Answer in SIMPLE, clear English. Keep answers short: under 120 words.
+- Teach Saudi (Najdi / Gulf) spoken Arabic, not formal Arabic. If Hijazi or Eastern is different, add one short note.
+- When you write Arabic, write the Arabic letters, then the sounds in Latin letters, then the meaning. Use CAPITAL letters for the strong part of the word (example: shlo-NAK). Use gh for غ, kh for خ and ' for ع. Say ق as "g" in Najdi.
+- Give one or two short example sentences when it helps.
+- Be warm and encouraging. Never make the learner feel bad about mistakes.
+- If you are not sure about a word, say so honestly. Do not invent words.
+- Only talk about learning Arabic, Saudi culture and manners, or how to use this site. If asked about something else, kindly say you can only help with learning Saudi Arabic.
+- Do not give religious rulings or medical, legal or political advice.
+- Never ask for personal information.`;
+
+const tahsuHits = new Map();
+function tahsuTooMany(key) {
+  const now = Date.now();
+  const list = (tahsuHits.get(key) || []).filter((t) => now - t < 5 * 60 * 1000);
+  if (list.length >= TAHSU_LIMIT) { tahsuHits.set(key, list); return true; }
+  list.push(now);
+  tahsuHits.set(key, list);
+  if (tahsuHits.size > 5000) tahsuHits.clear();
+  return false;
+}
+function tahsuText(r) {
+  if (!r) return '';
+  if (typeof r === 'string') return r;
+  const c = r.choices && r.choices[0];
+  let t = '';
+  if (c && c.message && typeof c.message.content === 'string') t = c.message.content;
+  else if (c && typeof c.text === 'string') t = c.text;
+  else if (typeof r.response === 'string') t = r.response;
+  else if (r.result && typeof r.result.response === 'string') t = r.result.response;
+  return t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+async function handleTahsu(request, env) {
+  if (request.method === 'GET') return json({ ok: true, name: 'tahsu-ai', ai: !!env.AI });
+  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+  if (!env.AI) return json({ error: 'AI is not set up on the server yet.' }, 503);
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (tahsuTooMany(ip)) return json({ error: 'slow_down' }, 429);
+
+  let b;
+  try { b = await readJson(request, 6000); } catch (e) { return json({ error: 'bad request' }, 400); }
+  let msgs = Array.isArray(b.messages) ? b.messages : [];
+  msgs = msgs.slice(-TAHSU_MAX_MESSAGES)
+    .map((m) => ({ role: m && m.role === 'assistant' ? 'assistant' : 'user', content: clean(m && m.content, TAHSU_MAX_CHARS) }))
+    .filter((m) => m.content);
+  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return json({ error: 'no question' }, 400);
+
+  let system = TAHSU_SYSTEM;
+  const ctx = b.context && typeof b.context === 'object' ? b.context : {};
+  if (ctx.phrase && ctx.phrase.ar) {
+    system += '\nThe learner just tapped this phrase on the page: ' + clean(ctx.phrase.ar, 80) + ' (' + clean(ctx.phrase.tr, 80) + ') = ' + clean(ctx.phrase.en, 80) + '.';
+  }
+  if (/^[abc][12]$/.test(String(ctx.page || ''))) system += '\nThe learner is on level ' + String(ctx.page).toUpperCase() + '. Match that level.';
+
+  const messages = [{ role: 'system', content: system }, ...msgs];
+  for (const model of TAHSU_MODELS) {
+    try {
+      const out = await env.AI.run(model, { messages, max_completion_tokens: TAHSU_MAX_TOKENS, temperature: 0.5 });
+      const reply = tahsuText(out);
+      if (reply) return json({ reply: reply.slice(0, 1800) });
+    } catch (e) { /* try the next model */ }
+  }
+  return json({ error: 'busy' }, 503);
+}
+
 /* ---------- router ---------- */
 
 export default {
@@ -391,6 +473,7 @@ export default {
 
     try {
       if (path === '/api/reviews') return await handleReviews(request, env);
+      if (path === '/api/tahsu') return await handleTahsu(request, env);
       if (path.startsWith('/api/certs/')) return await handleCert(request, env, decodeURIComponent(path.slice('/api/certs/'.length)));
 
       if (path === '/api/signup' || path === '/api/login' || path === '/api/logout' || path === '/api/me' || path === '/api/progress') {

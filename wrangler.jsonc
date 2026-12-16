@@ -15,6 +15,9 @@
       "database_name": "gulf-arabic-db",
       "database_id": "f46d490d-255d-45b4-9cbe-c1aa50e6049c"
     }
-  ]
+  ],
+  // Workers AI: gives the Tahsu assistant its free AI brain (route /api/tahsu in worker.js)
+  "ai": {
+    "binding": "AI"
+  }
 }
-
