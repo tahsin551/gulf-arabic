@@ -5,7 +5,7 @@
 //   DB              D1 database            -> accounts, progress, profile pictures, certificates
 //   SESSION_SECRET  Worker secret (text)   -> signs the login cookie
 //   ASSETS          static website files
-//   AI              Workers AI binding     -> Tahsu assistant answers (free plan, used as backup)
+//   AI              Workers AI binding     -> Tahsu assistant answers (free plan, Llama models)
 //   OPENROUTER_KEY  Worker secret (text)   -> optional: Tahsu uses OpenRouter first
 //   TAHSU_MODEL     variable (text)        -> optional: the OpenRouter model name
 //
@@ -380,15 +380,18 @@ async function handleCert(request, env, id) {
   return json({ error: 'method not allowed' }, 405);
 }
 
-/* ---------- Tahsu AI (OpenRouter first, free Cloudflare Workers AI as backup) ---------- */
-// OpenRouter needs the secret OPENROUTER_KEY. The backup needs a Workers AI binding named AI (see wrangler.jsonc).
-// If both fail, Tahsu just uses its offline mode.
+/* ---------- Tahsu AI (OpenRouter first, free Cloudflare Workers AI / Llama as backup) ---------- */
+// OpenRouter needs the secret OPENROUTER_KEY. Delete that secret if you want Llama on Workers AI to be used first.
+// The Workers AI models need a binding named AI (see wrangler.jsonc).
+// If everything fails, Tahsu just uses its offline mode.
 
 const TAHSU_OPENROUTER_MODEL = 'cognitivecomputations/dolphin-mistral-24b-venice-edition';
+// Tried in order. If one is busy, retired or out of free quota, the next one is used.
 const TAHSU_MODELS = [
-  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',   // Llama: best quality
+  '@cf/meta/llama-3.1-8b-instruct-fast',        // Llama: cheapest and fastest
+  '@cf/google/gemma-4-26b-a4b-it',              // backups
   '@cf/zai-org/glm-4.7-flash',
-  '@cf/nvidia/nemotron-3-120b-a12b',
 ];
 const TAHSU_MAX_MESSAGES = 6;
 const TAHSU_MAX_CHARS = 500;
@@ -482,7 +485,11 @@ async function handleTahsu(request, env) {
 
   for (const model of env.AI ? TAHSU_MODELS : []) {
     try {
-      const out = await env.AI.run(model, { messages, max_completion_tokens: TAHSU_MAX_TOKENS, temperature: 0.5 });
+      // Llama models on Workers AI use max_tokens; the other models use max_completion_tokens
+      const opts = model.startsWith('@cf/meta/')
+        ? { messages, max_tokens: TAHSU_MAX_TOKENS, temperature: 0.5 }
+        : { messages, max_completion_tokens: TAHSU_MAX_TOKENS, temperature: 0.5 };
+      const out = await env.AI.run(model, opts);
       const reply = tahsuText(out);
       if (reply) return json({ reply: reply.slice(0, 1800) });
     } catch (e) { /* try the next model */ }
