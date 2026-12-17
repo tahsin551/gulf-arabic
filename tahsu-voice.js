@@ -113,3 +113,4 @@
   });
   panel.querySelector('[data-a="close"]').addEventListener('click', function () { if (rec) rec.abort(); });
 })();
+

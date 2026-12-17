@@ -133,6 +133,18 @@
     '.tz-typing span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:currentColor;opacity:.4;animation:tzb 1s infinite}' +
     '.tz-typing span:nth-child(2){animation-delay:.15s}.tz-typing span:nth-child(3){animation-delay:.3s}' +
     '@keyframes tzb{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-4px);opacity:1}}' +
+    /* ---- frosted glass + focus mode ---- */
+    '.tz-bd{position:fixed;inset:0;z-index:790;background:rgba(10,12,20,.28);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .25s ease}' +
+    '.tz-bd.on{opacity:1;pointer-events:auto}' +
+    '.tz-panel{background:color-mix(in srgb,Canvas 55%,transparent);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);border:1px solid rgba(255,255,255,.4);box-shadow:0 20px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.5);animation:tzin .22s ease-out}' +
+    '@keyframes tzin{from{opacity:0;transform:translateY(10px) scale(.97)}}' +
+    '@media (prefers-reduced-motion:reduce){.tz-panel{animation:none}.tz-bd{transition:none}}' +
+    '.tz-head{background:color-mix(in srgb,var(--green,#0b6b4f) 78%,transparent)}' +
+    '.tz-m.bot .tz-bub{background:color-mix(in srgb,Canvas 55%,transparent);border:1px solid rgba(255,255,255,.25)}' +
+    '.tz-card{background:color-mix(in srgb,Canvas 50%,transparent);border-color:rgba(255,255,255,.3)}' +
+    '.tz-in{background:color-mix(in srgb,Canvas 60%,transparent)}' +
+    '.tz-btn[aria-expanded="true"] .tz-img{filter:drop-shadow(0 0 14px rgba(155,114,203,.85))}' +
+    '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tz-panel{background:Canvas}.tz-bd{background:rgba(10,12,20,.6)}}' +
     '@media (max-width:640px){.tz-panel{right:8px;left:8px;width:auto;height:min(70vh,600px);bottom:calc(114px + env(safe-area-inset-bottom,0px))}}';
   var st = document.createElement('style');
   st.textContent = css;
@@ -184,7 +196,9 @@
   var defs = document.createElement('div');
   defs.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="tzg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285f4"/><stop offset=".55" stop-color="#9b72cb"/><stop offset="1" stop-color="#d96570"/></linearGradient></defs></svg>';
   document.body.appendChild(defs.firstChild);
-  document.body.appendChild(btn); document.body.appendChild(panel);
+  var bd = document.createElement('div'); bd.className = 'tz-bd'; bd.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(bd); document.body.appendChild(btn); document.body.appendChild(panel);
+  bd.addEventListener('click', function () { closePanel(); });
   var msgs = panel.querySelector('.tz-msgs'), input = panel.querySelector('.tz-in'), form = panel.querySelector('.tz-form');
   checkAI();
   if (aiOn()) {
@@ -724,13 +738,13 @@
   /* ---------- events ---------- */
   function openPanel() {
     checkAI();
-    panel.hidden = false; btn.classList.remove('new'); btn.setAttribute('aria-expanded', 'true');
+    panel.hidden = false; btn.classList.remove('new'); btn.setAttribute('aria-expanded', 'true'); bd.classList.add('on');
     sessionStorage.setItem(OPEN_KEY, '1');
     if (!hist.length) { bot(INTROF(), 200); }
     if (pending) { var p = pending; pending = null; showTapped(p); }
     scroll();
   }
-  function closePanel() { stopTalk(); panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); sessionStorage.removeItem(OPEN_KEY); }
+  function closePanel() { stopTalk(); panel.hidden = true; bd.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); sessionStorage.removeItem(OPEN_KEY); }
   function showTapped(it) {
     bot('You tapped this phrase 👇' + card(it) + chips([['💡 Tips for this', 'Tips'], ['🎯 Quiz me', 'Quiz me']]), 200);
   }
@@ -790,5 +804,5 @@
   /* ---------- restore chat from earlier pages ---------- */
   hist = jget(HIST_KEY, [], sessionStorage) || [];
   hist.forEach(function (m) { append(m.c, m.h, true); });
-  if (sessionStorage.getItem(OPEN_KEY)) { panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); if (!hist.length) bot(INTROF(), 200); scroll(); }
+  if (sessionStorage.getItem(OPEN_KEY)) { panel.hidden = false; bd.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); if (!hist.length) bot(INTROF(), 200); scroll(); }
 })();
